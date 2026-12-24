@@ -18,9 +18,9 @@ export function cloudStore(sb, uid) {
   }
   return {
     async all({ thumbs = true } = {}) {
-      const out = {}, rows = [];
+      const out = {}, rows = [], setting = sb.from('settings').select('data').maybeSingle().then(r => r);
       for (let last = '00000000-0000-0000-0000-000000000000'; ;) { const d = must(await sb.from('refs').select('id,data,thumb').gt('id', last).order('id').limit(1000)); if (!d.length) break; rows.push(...d); last = d.at(-1).id; }
-      const s = must(await sb.from('settings').select('data').maybeSingle()); if (s) out.cfg = s.data;
+      const s = must(await setting); if (s) out.cfg = s.data;
       paths.clear();
       for (const r of rows) { out['i:' + r.id] = { ...r.data, id: r.id }; if (r.thumb) paths.set(r.id, r.thumb); }
       if (thumbs && rows.length) { await sign([...paths.values()]); for (const [id, p] of paths) if (signed[p]) out['t:' + id] = signed[p].url; }

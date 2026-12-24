@@ -104,7 +104,7 @@ async function add(list, { quiet, revive } = {}) {
     const i = newItem(url, { title: x.title || host(url), folder: x.folder, added: x.added || Date.now() - fresh.length, state: mode === 'demo' ? 'none' : 'wait' });
     i.cat = classify(i, cfg); fresh.push(i);
   }
-  if (revive && fresh.length) { const back = new Set(fresh.map(i => same(i.url))); cfg.removed = cfg.removed.filter(k => !back.has(k)); await saveCfg(); }
+  if (revive && fresh.length) { const back = new Set(fresh.map(i => same(i.url))); const kept = cfg.removed.filter(k => !back.has(k)); if (kept.length < cfg.removed.length) { cfg.removed = kept; saveCfg(); } }
   if (fresh.length) { await save(...fresh); if (mode !== 'demo') load(fresh.map(i => i.id)); }
   if (!quiet) toast(fresh.length === 1 ? `‘${catOf(fresh[0]).name}’에 담았습니다.` : fresh.length ? `${fresh.length}개를 담았습니다.` : '이미 담긴 링크입니다.');
   return fresh.length;
@@ -252,9 +252,9 @@ const sp = new URLSearchParams(location.search), shared = findUrls(['url', 'text
 if (location.search) history.replaceState(null, '', location.pathname);
 
 async function start() {
-  $('login').hidden = true; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = false;
+  $('login').hidden = true; notice('레퍼런스를 불러오는 중입니다.');
   try { read(await store.all()); } catch (e) { console.error(e); return notice(/refs|settings|schema cache/.test(e.message || '') ? '데이터베이스 준비가 아직 안 됐습니다. 설치 안내의 schema.sql을 Supabase에서 실행해 주세요.' : '레퍼런스를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요. 오래 쓰지 않았다면 Supabase에서 프로젝트가 일시정지됐는지도 확인해 주세요.'); }
-  $('app').hidden = false;
+  $('notice').hidden = true; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = false; $('app').hidden = false;
   if (mode === 'demo') { $('demo').hidden = false; if (!items.size && !cfg.removed.length) await add(SAMPLE.map(([url, title]) => ({ url, title })), { quiet: true }); for (const i of items.values()) { const s = SAMPLE.find(s => same(s[0]) === same(i.url)); if (s?.[2] && !i.memo) i.memo = s[2]; } }
   paint();
   // 팝업에서 담은 항목을 열려 있는 갤러리에 바로 반영
@@ -308,7 +308,7 @@ function swap(on, code = '') {
 $('swap').onclick = () => swap(!joining);
 const JOIN = { code: '초대 코드를 확인해 주세요. 맞는데도 안 되면 초대한 사람에게 새 링크를 받아주세요.', exists: '이미 가입한 이메일입니다. 로그인해 주세요.', password: '비밀번호는 8자 이상, 너무 길지 않게 정해 주세요.', email: '이메일 주소를 확인해 주세요.' };
 $('loginForm').onsubmit = async e => {
-  e.preventDefault(); $('loginBtn').disabled = true; $('loginMsg').textContent = '';
+  e.preventDefault(); $('loginBtn').disabled = true; $('loginMsg').textContent = joining ? '계정을 만드는 중입니다.' : '로그인하는 중입니다.';
   try { joining ? await join($('email').value.trim(), $('pw').value, $('code').value.trim()) : await signIn($('email').value.trim(), $('pw').value); $('pw').value = ''; await start(); }
   catch (e) { console.error(e); $('loginMsg').textContent = joining && !e.status ? JOIN[e.why] || '가입하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' : e.code === 'invalid_credentials' || e.status === 400 ? '이메일이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 인터넷 연결을 확인해 주세요.'; }
   $('loginBtn').disabled = false;

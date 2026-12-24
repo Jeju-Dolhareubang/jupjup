@@ -19,7 +19,7 @@ Deno.serve(async req => {
   const j = await r?.json().catch(() => null), why = j?.error_code || j?.code;
   if (why === 'email_exists' || why === 'user_already_exists') return end(409, 'exists');
   if (why === 'weak_password') return end(400, 'password');
-  if (r?.status === 500 && /database error/i.test(j?.msg ?? '')) return end(403, 'code');
+  if (/invite required|database error/i.test(j?.msg ?? j?.message ?? '')) return end(403, 'code');
   console.error('join failed', r?.status, why);
   return end(502, 'fail');
 });
