@@ -1,0 +1,200 @@
+import { connect, cloudStore } from './cloud.js';
+// 저장소, 자동 분류, 썸네일 수집. 갤러리(app.js)와 팝업(popup.js)이 함께 씁니다.
+export const isExt = !!(globalThis.chrome?.storage?.local && globalThis.chrome?.bookmarks);
+
+/* ---------- 저장소 ----------
+   cloud: 온라인(Supabase) / local: 확장앱 안에만 / demo: 미리보기 / setup: 서버 설정 전 */
+const P = 'drawer:';
+const mem = {};
+export const local = isExt ? {
+  all: () => chrome.storage.local.get(null),
+  set: o => chrome.storage.local.set(o),
+  remove: k => chrome.storage.local.remove(k),
+  onChange: f => chrome.storage.onChanged.addListener((c, area) => area === 'local' && f(c)),
+} : {
+  async all() {
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith(P)) mem[k.slice(P.length)] = JSON.parse(localStorage[k]); } catch {}
+    return { ...mem };
+  },
+  async set(o) { Object.assign(mem, o); try { for (const k in o) localStorage[P + k] = JSON.stringify(o[k]); } catch {} },
+  async remove(ks) { for (const k of [].concat(ks)) { delete mem[k]; try { localStorage.removeItem(P + k); } catch {} } },
+  onChange() {},
+};
+export let store = local, mode = isExt ? 'local' : 'demo', sb = null, setupError = '';
+const SITE = 'cloudSite';
+export async function boot() {
+  let c = null;
+  if (isExt) { try { c = JSON.parse(localStorage[SITE] || 'null'); } catch {} }
+  else if (/^https?:$/.test(location.protocol)) {
+    const r = await fetch('/api/config').catch(() => null), j = await r?.json().catch(() => null);
+    if (j?.url) c = j; else if (j?.error) { mode = 'setup'; setupError = j.error; return null; }
+  }
+  if (!c) return null;
+  mode = 'cloud'; sb = connect(c);
+  return enter((await sb.auth.getSession()).data.session);
+}
+function enter(session) {
+  if (!session) return null;
+  store = cloudStore(sb, session.user.id);
+  return session.user;
+}
+export async function signIn(email, password) { const { data, error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; return enter(data.session); }
+// 확장앱을 내 웹사이트와 연결
+export async function linkSite(addr) {
+  const u = new URL(/^https?:/.test(addr.trim()) ? addr.trim() : 'https://' + addr.trim());
+  const c = await (await fetch(u.origin + '/api/config', { signal: AbortSignal.timeout(15000) })).json();
+  if (!c.url) throw Error('config');
+  localStorage[SITE] = JSON.stringify({ ...c, site: u.origin });
+}
+export const unlink = () => localStorage.removeItem(SITE);
+
+/* ---------- 카테고리와 분류 규칙 ---------- */
+// sites: 그 사이트면 거의 확실한 카테고리 / words: 제목·주소·설명·폴더 이름에서 찾는 단어
+const RULES = {
+  ui: { name: 'UI·UX', color: '#2f6bff',
+    sites: 'mobbin.com pageflows.com refero.design uxarchive.com screenlane.com wwit.design uibowl.io uisources.com checklist.design lawsofux.com nicelydone.club',
+    words: 'ui ux gui app mobile dashboard onboarding wireframe screen screens 앱 모바일 대시보드 온보딩 화면 와이어프레임 사용성' },
+  web: { name: '웹사이트', color: '#ff5a36',
+    sites: 'awwwards.com godly.website land-book.com lapa.ninja siteinspire.com onepagelove.com httpster.net minimal.gallery gdweb.co.kr dbcut.com cssdesignawards.com thefwa.com saaslandingpage.com curated.design',
+    words: 'website websites web landing homepage portfolio 웹사이트 웹디자인 홈페이지 랜딩 상세페이지' },
+  brand: { name: '브랜딩', color: '#e0245e',
+    sites: 'underconsideration.com bpando.org the-brandidentity.com logopond.com logobook.com logoarchive.shop brandingstyleguides.com rebrand.gallery',
+    words: 'brand branding logo logos identity bi packaging package 브랜딩 브랜드 로고 패키지' },
+  graphic: { name: '그래픽', color: '#111111',
+    sites: 'typo-graphicposters.com posterlad.com slanted.de visuelle.co.uk peopleofprint.com',
+    words: 'graphic graphics poster posters editorial print banner 그래픽 포스터 편집 배너 인쇄 카드뉴스' },
+  type: { name: '폰트·타이포', color: '#7a4b2a',
+    sites: 'fontsinuse.com noonnu.cc fonts.google.com typewolf.com fontshare.com myfonts.com sandollcloud.com fonts.adobe.com dafont.com typ.io fontpair.co',
+    words: 'font fonts typeface typography lettering 폰트 글꼴 서체 타이포 타이포그래피 레터링' },
+  asset: { name: '아이콘·이미지', color: '#0f9fb0',
+    sites: 'flaticon.com lucide.dev phosphoricons.com heroicons.com undraw.co streamlinehq.com thenounproject.com iconfinder.com unsplash.com pexels.com freepik.com pixabay.com iconify.design svgrepo.com',
+    words: 'icon icons illustration illustrations mockup mockups stock texture photo 아이콘 일러스트 목업 이미지 사진 텍스처' },
+  motion: { name: '모션·3D', color: '#ff9f1a',
+    sites: 'lottiefiles.com rive.app spline.design motionographer.com stashmedia.tv artofthetitle.com hoverstat.es',
+    words: 'motion animation animated interaction lottie 3d c4d blender 모션 애니메이션 인터랙션 영상' },
+  color: { name: '컬러', color: '#f58ab8',
+    sites: 'coolors.co colorhunt.co color.adobe.com khroma.co uicolors.app realtimecolors.com happyhues.co webgradients.com',
+    words: 'color colors colour palette palettes gradient 컬러 색상 배색 팔레트 그라디언트' },
+  system: { name: '디자인 시스템', color: '#4a4fd6',
+    sites: 'm3.material.io material.io developer.apple.com/design component.gallery designsystemsrepo.com carbondesignsystem.com atlassian.design polaris.shopify.com ui.shadcn.com storybook.js.org',
+    words: 'design-system component components guideline guidelines token tokens 디자인시스템 컴포넌트 가이드라인' },
+  article: { name: '아티클', color: '#8a8f98',
+    sites: 'nngroup.com smashingmagazine.com uxdesign.cc toss.tech yozm.wishket.com ditoday.com surfit.io alistapart.com',
+    words: 'article blog guide tutorial essay 아티클 블로그 강의 튜토리얼 인터뷰 사례' },
+  tool: { name: '도구', color: '#13a05f',
+    sites: 'framer.com webflow.com canva.com photopea.com remove.bg squoosh.app midjourney.com zeplin.io',
+    words: 'tool tools plugin plugins generator converter 도구 툴 플러그인 생성기 변환' },
+  insp: { name: '영감 모음', color: '#ffd60a',
+    sites: 'savee.it savee.com are.na cosmos.so designspiration.com itsnicethat.com muz.li mindsparklemag.com',
+    words: 'inspiration moodboard gallery showcase 영감 레퍼런스 무드보드 갤러리' },
+};
+// 여러 분야가 섞인 곳: 단어로 먼저 판단하고, 단서가 없을 때만 아래 카테고리로
+const MIXED = {
+  'behance.net': 'insp', 'dribbble.com': 'insp', 'pinterest.com': 'insp', 'pinterest.co.kr': 'insp', 'pin.it': 'insp', 'notefolio.net': 'insp',
+  'instagram.com': 'insp', 'threads.com': 'insp', 'threads.net': 'insp', 'x.com': 'insp', 'youtube.com': 'motion', 'youtu.be': 'motion', 'vimeo.com': 'motion',
+  'medium.com': 'article', 'brunch.co.kr': 'article', 'velog.io': 'article', 'tistory.com': 'article', 'blog.naver.com': 'article', 'figma.com': 'tool', 'github.com': 'tool', 'notion.site': 'article',
+};
+export const NONE = 'none';
+// 디자인 폴더라면 어디에나 있는 말이라 단서로 쓰지 않습니다
+const COMMON = new Set(['디자인', 'design', '모음', '레퍼런스', '참고', '사이트', '카테고리']);
+export const defaults = () => ({
+  cats: [...Object.entries(RULES).map(([id, r]) => ({ id, name: r.name, color: r.color })), { id: NONE, name: '미분류', color: '#c9c5bb' }],
+  rules: {}, removed: [], folders: [], auto: true,
+});
+
+export const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const onSite = (u, s) => { const [d, ...p] = s.split('/'), h = host(u); return (h === d || h.endsWith('.' + d)) && (!p.length || new URL(u).pathname.startsWith('/' + p.join('/'))); };
+const isMixed = u => Object.keys(MIXED).find(d => onSite(u, d));
+
+export function classify(it, cfg) {
+  const ok = id => cfg.cats.some(c => c.id === id);
+  const own = cfg.rules[host(it.url)];
+  if (own && ok(own)) return own;
+  for (const id in RULES) if (ok(id) && RULES[id].sites.split(' ').some(s => onSite(it.url, s))) return id;
+  let path = ''; try { path = decodeURIComponent(new URL(it.url).pathname); } catch {}
+  const low = s => ' ' + (s || '').toLowerCase().replace(/design system/g, 'design-system').replace(/디자인 시스템/g, '디자인시스템').replace(/[^a-z0-9가-힣-]+/g, ' ') + ' ';
+  const text = [[low(it.folder), 3], [low(it.title), 2], [low(path.replace(/[-_]/g, ' ')), 1], [low(it.desc), 1]];
+  let best = null, top = 0;
+  // 직접 만든 카테고리는 이름이 곧 단어가 됩니다
+  for (const c of cfg.cats) {
+    if (c.id === NONE) continue;
+    const words = new Set([...(RULES[c.id]?.words.split(' ') || []), ...(c.own ? c.name.toLowerCase().split(/[·\s/,]+/).filter(w => w.length > 1 && !COMMON.has(w)) : [])]);
+    let n = 0;
+    for (const w of words) for (const [t, k] of text) if (/[가-힣]/.test(w) ? (w.length > 1 ? t.includes(w) : t.includes(` ${w} `)) : t.includes(` ${w} `)) n += k;
+    if (n > top) { top = n; best = c.id; }
+  }
+  if (best) return best;
+  const m = isMixed(it.url);
+  return m && ok(MIXED[m]) ? MIXED[m] : NONE;
+}
+// 사용자가 카테고리를 고치면 같은 사이트의 다음 링크에도 적용 (여러 분야가 섞인 사이트는 제외)
+export const learn = (cfg, url, cat) => { if (!isMixed(url) && cat !== NONE) cfg.rules[host(url)] = cat; };
+
+/* ---------- 링크 ---------- */
+export function cleanUrl(s) {
+  s = s.trim();
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+  let u; try { u = new URL(s); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || (!u.hostname.includes('.') && u.hostname !== 'localhost')) return null;
+  for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$|igsh)/.test(k)) u.searchParams.delete(k);
+  return u.href;
+}
+export const same = u => { try { const x = new URL(u); return (host(u) + x.pathname.replace(/\/$/, '') + x.search + (/^#[/!]/.test(x.hash) ? x.hash : '')); } catch { return u; } };
+export const findUrls = t => [...new Set(t.split(/[\s,]+/).filter(w => /^https?:\/\//i.test(w) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(w)).map(cleanUrl).filter(Boolean))];
+export const newItem = (url, x = {}) => ({ id: crypto.randomUUID(), url, title: host(url), memo: '', auto: true, added: Date.now(), state: 'wait', ...x });
+
+/* ---------- 썸네일 ---------- */
+export async function shrink(blob, max = 800) {
+  const b = await createImageBitmap(blob), k = Math.min(1, max / b.width), w = Math.round(b.width * k), h = Math.min(Math.round(b.height * k), w * 2);
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(b, 0, 0, b.width * k, b.height * k);
+  return { data: c.toDataURL('image/webp', .82), width: b.width };
+}
+// 확장앱은 직접, 웹사이트는 우리 서버를 거쳐 읽습니다
+async function get(u) {
+  if (isExt) return fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(15000) });
+  const token = (await sb.auth.getSession()).data.session?.access_token;
+  const r = await fetch('/api/fetch?url=' + encodeURIComponent(u), { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw Error('HTTP ' + r.status);
+  const status = +r.headers.get('x-page-status'), type = r.headers.get('x-page-type') || '', buf = await r.arrayBuffer();
+  return { ok: status >= 200 && status < 300, status, url: decodeURIComponent(r.headers.get('x-page-url')), headers: new Headers({ 'content-type': type }), arrayBuffer: async () => buf, blob: async () => new Blob([buf], { type: type.split(';')[0] }) };
+}
+
+export async function readPage(url) {
+  const r = await get(url);
+  if (!r.ok) throw Error('HTTP ' + r.status);
+  const type = r.headers.get('content-type') || '';
+  if (type.startsWith('image/')) return { image: (await shrink(await r.blob())).data };
+  const buf = await r.arrayBuffer();
+  const cs = /charset=["']?([\w-]+)/i.exec(type)?.[1] || /charset=["']?([\w-]+)/i.exec(new TextDecoder('latin1').decode(buf.slice(0, 4096)))?.[1] || 'utf-8';
+  let html; try { html = new TextDecoder(cs).decode(buf); } catch { html = new TextDecoder().decode(buf); }
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  const meta = (...n) => { for (const k of n) { const v = d.querySelector(`meta[property="${k}"],meta[name="${k}"]`)?.content?.trim(); if (v) return v; } };
+  const out = { title: (meta('og:title', 'twitter:title') || d.title || '').trim().slice(0, 200), desc: (meta('og:description', 'description') || '').slice(0, 300) };
+  const src = meta('og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src');
+  if (src) try {
+    const i = await get(new URL(src, r.url));
+    if (i.ok) { const s = await shrink(await i.blob()); if (s.width >= 200) out.image = s.data; } // 작은 로고는 썸네일로 쓰지 않음
+  } catch {}
+  return out;
+}
+// 대표 이미지가 없는 사이트는 작은 창으로 열어 첫 화면을 찍습니다 (확장앱 전용)
+export async function capture(urls, done) {
+  const win = await chrome.windows.create({ url: 'about:blank', type: 'popup', width: 1280, height: 900 });
+  const tab = win.tabs[0].id, wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    for (const [id, url] of urls) {
+      let data = null;
+      try {
+        // 접속 자체가 안 되는 주소는 오류 화면이 찍히므로 건너뜁니다
+        if (await get(url).then(() => false, e => e.name === 'TypeError')) { await done(id, null); continue; }
+        await chrome.tabs.update(tab, { url }); await wait(400);
+        for (let i = 0; i < 40 && (await chrome.tabs.get(tab)).status !== 'complete'; i++) await wait(300);
+        await wait(1800);
+        const shot = await chrome.tabs.captureVisibleTab(win.id, { format: 'jpeg', quality: 90 });
+        data = (await shrink(await (await fetch(shot)).blob())).data;
+      } catch (e) { if (!await chrome.windows.get(win.id).catch(() => null)) return; }
+      await done(id, data);
+    }
+  } finally { chrome.windows.remove(win.id).catch(() => {}); }
+}
