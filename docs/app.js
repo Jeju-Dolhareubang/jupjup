@@ -116,14 +116,14 @@ async function work() {
   for (let id; (id = queue.shift());) {
     loading.add(id);
     let p = null; try { p = await readPage(items.get(id).url); } catch {}
+    const pic = p?.image && items.has(id); if (pic) await setThumb(id, p.image);
+    // 기다리는 동안 지웠거나 고쳤을 수 있으니 지금 상태를 다시 읽습니다
     const i = items.get(id);
     if (i) {
-      const n = { ...i, state: 'none' };
+      const n = { ...i, state: thumbs.has(id) ? 'ok' : 'none' };
       if (p) { if (p.title && i.title === host(i.url)) n.title = p.title; n.desc = p.desc; if (i.auto) n.cat = classify(n, cfg); }
-      if (p?.image) await setThumb(id, p.image);
-      if (thumbs.has(id)) n.state = 'ok';
       await save(n);
-    }
+    } else if (pic) { thumbs.delete(id); await store.remove(['i:' + id, 't:' + id]).catch(console.error); }
     loading.delete(id); busy--; draw();
   }
   running--;
