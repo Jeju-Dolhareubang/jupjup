@@ -35,7 +35,7 @@ h2{margin:0 auto 0 0;font-size:26px;font-weight:800;letter-spacing:-.03em;white-
 #q{max-width:260px}#sort{width:auto}
 #progress{margin:0 0 14px;color:var(--sub);font-size:15px}
 #shoot,#upload{margin:0 8px 18px 0}
-#login,#notice{padding:clamp(28px,6vw,72px) max(4vw,16px)}#login form{max-width:380px}#login h2{margin-bottom:20px;white-space:normal}#login button{width:100%}#loginMsg{margin:0 0 12px;font-weight:600;color:light-dark(#c4281c,#ff8a7a)}#notice{margin:0;max-width:40em;font-size:18px}
+#login,#notice{padding:clamp(28px,6vw,72px) max(4vw,16px)}#login form{max-width:380px}#login h2{margin-bottom:20px;white-space:normal}#login button{width:100%}button.text{background:none;color:inherit;font-weight:500;text-decoration:underline;margin-top:8px}#loginMsg{margin:0 0 12px;font-weight:600;color:light-dark(#c4281c,#ff8a7a)}#notice{margin:0;max-width:40em;font-size:18px}
 
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:28px 18px}
 article{content-visibility:auto;contain-intrinsic-size:auto 270px}

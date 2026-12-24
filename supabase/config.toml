@@ -1,2 +1,5 @@
 [functions.fetch]
 verify_jwt = false
+
+[functions.join]
+verify_jwt = false

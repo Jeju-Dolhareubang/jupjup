@@ -32,6 +32,11 @@ export async function boot() {
   conf = c; mode = 'cloud'; sb = connect(c);
   return enter((await sb.auth.getSession()).data.session);
 }
+export async function join(email, password, code) {
+  const r = await fetch(conf.url + '/functions/v1/join', { method: 'POST', headers: { apikey: conf.key, 'content-type': 'application/json' }, body: JSON.stringify({ email, password, code }), signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw Object.assign(Error('join'), { why: (await r.json().catch(() => ({}))).error });
+  return signIn(email, password);
+}
 function enter(session) {
   if (!session) return null;
   store = cloudStore(sb, session.user.id);

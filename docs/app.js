@@ -1,4 +1,4 @@
-import { isExt, store, local, mode, boot, signIn, sb, setupError, defaults, NONE, host, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
+import { isExt, store, local, mode, boot, signIn, join, sb, setupError, defaults, NONE, host, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
 import { toData } from './cloud.js';
 
 const $ = id => document.getElementById(id);
@@ -207,7 +207,16 @@ async function importDlg() {
 }
 
 /* ---------- 관리: 카테고리, 백업, 계정 ---------- */
-const account = () => mode === 'cloud' && h('div', { className: 'acts' }, btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'));
+function password() {
+  const pw = h('input', { id: 'newPw', type: 'password', autocomplete: 'new-password', minLength: 8, maxLength: 72, required: true });
+  open('비밀번호 바꾸기', h('form', { async onsubmit(e) {
+    e.preventDefault();
+    const { error } = await sb.auth.updateUser({ password: pw.value });
+    if (error) { console.error(error); return toast(error.code === 'same_password' ? '지금 쓰는 비밀번호와 같습니다.' : error.code === 'weak_password' ? '더 길거나 복잡한 비밀번호를 써주세요.' : '바꾸지 못했습니다. 로그아웃했다가 다시 로그인한 뒤 시도해 주세요.'); }
+    close(); toast('비밀번호를 바꿨습니다.');
+  } }, field('새 비밀번호 (8자 이상)', pw), h('div', { className: 'acts' }, btn('취소', close, 'line'), h('button', {}, '바꾸기'))));
+}
+const account = () => mode === 'cloud' && h('div', { className: 'acts' }, btn('비밀번호 바꾸기', password, 'line'), btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'));
 function manage() {
   const row = c => { const color = h('input', { type: 'color', value: c.color, 'aria-label': '색' }), name = h('input', { value: c.name, 'aria-label': '카테고리 이름' }), r = h('div', { className: 'row' }, color, name, c.id === NONE ? null : btn('삭제', () => r.remove(), 'line')); r.get = () => ({ ...c, name: name.value.trim() || c.name, color: color.value }); return r; };
   const list = h('div', { className: 'list' }, ...cfg.cats.map(row));
@@ -287,14 +296,27 @@ async function offerUpload() {
   };
 }
 const notice = t => { $('notice').textContent = t; $('notice').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; };
+// 초대 링크(#invite-코드)로 들어오면 가입 화면에 코드를 채워둡니다
+let joining = false;
+function swap(on, code = '') {
+  joining = on; $('loginMsg').textContent = '';
+  $('loginT').textContent = on ? '줍줍 시작하기' : '로그인하고 줍줍 열기';
+  $('loginBtn').textContent = on ? '가입하기' : '로그인'; $('swap').textContent = on ? '이미 계정이 있어요. 로그인하기' : '초대받으셨나요? 가입하기';
+  $('codeBox').hidden = !on; $('code').required = on; if (code) $('code').value = code;
+  $('pw').autocomplete = on ? 'new-password' : 'current-password'; $('pw').placeholder = on ? '8자 이상' : ''; on ? $('pw').minLength = 8 : $('pw').removeAttribute('minlength');
+}
+$('swap').onclick = () => swap(!joining);
+const JOIN = { code: '초대 코드를 확인해 주세요. 맞는데도 안 되면 초대한 사람에게 새 링크를 받아주세요.', exists: '이미 가입한 이메일입니다. 로그인해 주세요.', password: '비밀번호는 8자 이상, 너무 길지 않게 정해 주세요.', email: '이메일 주소를 확인해 주세요.' };
 $('loginForm').onsubmit = async e => {
   e.preventDefault(); $('loginBtn').disabled = true; $('loginMsg').textContent = '';
-  try { await signIn($('email').value.trim(), $('pw').value); $('pw').value = ''; await start(); }
-  catch (e) { console.error(e); $('loginMsg').textContent = e.code === 'invalid_credentials' || e.status === 400 ? '이메일이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 인터넷 연결을 확인해 주세요.'; }
+  try { joining ? await join($('email').value.trim(), $('pw').value, $('code').value.trim()) : await signIn($('email').value.trim(), $('pw').value); $('pw').value = ''; await start(); }
+  catch (e) { console.error(e); $('loginMsg').textContent = joining && !e.status ? JOIN[e.why] || '가입하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' : e.code === 'invalid_credentials' || e.status === 400 ? '이메일이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 인터넷 연결을 확인해 주세요.'; }
   $('loginBtn').disabled = false;
 };
 
+const invite = /^#invite-([\w-]+)$/.exec(location.hash)?.[1];
+if (invite) history.replaceState(null, '', location.pathname);
 const user = await boot();
 if (mode === 'setup') notice(setupError ? 'config.json에 비밀 키(secret 또는 service_role)가 들어 있습니다. 바로 폐기하고 공개용 키로 바꿔주세요.' : '아직 준비 중입니다. 저장소를 연결하면 여기서 로그인할 수 있어요.');
-else if (mode === 'cloud' && !user) { $('login').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; }
+else if (mode === 'cloud' && !user) { if (invite) swap(true, invite); $('login').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; }
 else await start();
