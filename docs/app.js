@@ -35,10 +35,20 @@ const setThumb = (id, data) => { thumbs.set(id, data); return put({ ['t:' + id]:
 const catOf = i => cfg.cats.find(c => c.id === i.cat) || cfg.cats.find(c => c.id === NONE);
 const on = c => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 > 140 ? '#141412' : '#fff'; };
 const cards = new Map();
+// 휴대폰에서 홈 화면 앱이나 다른 브라우저로 볼 때, 레퍼런스를 앱 안의 작은 창 대신 크롬 앱으로 엽니다
+const UA = navigator.userAgent, phone = isExt ? '' : /Android/.test(UA) ? 'android' : /iPhone|iPad/.test(UA) ? 'ios' : '';
+let inChrome = phone === 'android'; // 아이폰은 크롬이 없으면 열리지 않으므로 직접 켤 때만
+try { if (localStorage.jupChrome) inChrome = localStorage.jupChrome === '1'; } catch {}
+function linkTo(url) {
+  const plain = { href: url, target: '_blank', rel: 'noopener noreferrer' }, app = matchMedia('(display-mode: standalone)').matches;
+  if (!phone || !inChrome || (!app && (/CriOS/.test(UA) || /Gecko\) Chrome\/[\d.]+ Mobile Safari\/[\d.]+$/.test(UA) && !/; wv\)/.test(UA)))) return plain;
+  const [, scheme, rest] = /^(https?):\/\/(.*)$/.exec(url);
+  return { rel: 'noreferrer', href: phone === 'ios' ? (scheme === 'https' ? 'googlechromes://' : 'googlechrome://') + rest : `intent://${rest}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end` };
+}
 function card(i) {
   const c = catOf(i), sig = JSON.stringify([i, c, thumbs.get(i.id)?.slice(-32), cfg.cats.map(c => c.name)]), old = cards.get(i.id);
   if (old?.sig === sig) return old.el;
-  const t = thumbs.get(i.id), link = { href: i.url, target: '_blank', rel: 'noopener noreferrer' };
+  const t = thumbs.get(i.id), link = linkTo(i.url);
   const shot = h('a', { ...link, className: 'shot' + (i.state === 'wait' ? ' wait' : ''), tabIndex: -1, 'aria-hidden': 'true' }, t ? h('img', { src: t, alt: '', loading: 'lazy' }) : h('b', {}, host(i.url).split('.').slice(0, -1).join('.') || host(i.url)));
   shot.style.setProperty('--c', c.color); shot.style.setProperty('--on', on(c.color));
   const sel = h('select', { 'aria-label': `${i.title} 카테고리` }, ...cfg.cats.map(x => h('option', { value: x.id }, x.name)));
@@ -212,6 +222,7 @@ function manage() {
   open('관리', h('p', {}, '카테고리를 지우면 안에 있던 레퍼런스는 미분류로 옮겨집니다.'), list,
     btn('카테고리 추가', () => { const r = row({ id: crypto.randomUUID(), name: '새 카테고리', color: '#2f6bff', own: true }); list.prepend(r); r.querySelectorAll('input')[1].select(); }, 'line'),
     mode !== 'demo' && h('div', { className: 'acts' }, btn('백업 파일 저장', async () => { toast('백업 파일을 만드는 중입니다.'); const data = await store.all(), ks = Object.keys(data).filter(k => k.startsWith('t:')); for (let n = 0; n < ks.length; n += 6) await Promise.all(ks.slice(n, n + 6).map(async k => { data[k] = await toData(data[k]).catch(() => ''); })); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'reference-drawer', data })], { type: 'application/json' })), download: '줍줍-백업.json' }); a.click(); }, 'line'), btn('백업 불러오기', () => file.click(), 'line'), file),
+    phone && h('label', { className: 'ck' }, h('input', { type: 'checkbox', id: 'chrome', checked: inChrome, onchange: e => { inChrome = e.target.checked; try { localStorage.jupChrome = inChrome ? '1' : '0'; } catch {} cards.clear(); draw(); } }), '이 휴대폰에서 링크를 크롬 앱으로 열기'),
     account(),
     h('div', { className: 'acts' }, btn('취소', close, 'line'), btn('저장', async () => {
       cfg.cats = [...list.children].map(r => r.get()); await saveCfg();
