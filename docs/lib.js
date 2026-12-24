@@ -21,16 +21,15 @@ export const local = isExt ? {
   onChange() {},
 };
 export let store = local, mode = isExt ? 'local' : 'demo', sb = null, setupError = '';
-const SITE = 'cloudSite';
+let conf = null;
 export async function boot() {
-  let c = null;
-  if (isExt) { try { c = JSON.parse(localStorage[SITE] || 'null'); } catch {} }
-  else if (/^https?:$/.test(location.protocol)) {
-    const r = await fetch('/api/config').catch(() => null), j = await r?.json().catch(() => null);
-    if (j?.url) c = j; else if (j?.error) { mode = 'setup'; setupError = j.error; return null; }
-  }
+  // 웹사이트와 확장앱이 같은 config.json을 씁니다. 공개용 키만 넣습니다.
+  const c = await fetch('config.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!c) return null;
-  mode = 'cloud'; sb = connect(c);
+  if (!c.url || !c.key) { if (!isExt) mode = 'setup'; return null; }
+  let role = ''; try { role = JSON.parse(atob(c.key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch {}
+  if (c.key.startsWith('sb_secret_') || role === 'service_role') { mode = 'setup'; setupError = 'secret-key'; return null; }
+  conf = c; mode = 'cloud'; sb = connect(c);
   return enter((await sb.auth.getSession()).data.session);
 }
 function enter(session) {
@@ -39,14 +38,6 @@ function enter(session) {
   return session.user;
 }
 export async function signIn(email, password) { const { data, error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; return enter(data.session); }
-// 확장앱을 내 웹사이트와 연결
-export async function linkSite(addr) {
-  const u = new URL(/^https?:/.test(addr.trim()) ? addr.trim() : 'https://' + addr.trim());
-  const c = await (await fetch(u.origin + '/api/config', { signal: AbortSignal.timeout(15000) })).json();
-  if (!c.url) throw Error('config');
-  localStorage[SITE] = JSON.stringify({ ...c, site: u.origin });
-}
-export const unlink = () => localStorage.removeItem(SITE);
 
 /* ---------- 카테고리와 분류 규칙 ---------- */
 // sites: 그 사이트면 거의 확실한 카테고리 / words: 제목·주소·설명·폴더 이름에서 찾는 단어
@@ -150,11 +141,11 @@ export async function shrink(blob, max = 800) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(b, 0, 0, b.width * k, b.height * k);
   return { data: c.toDataURL('image/webp', .82), width: b.width };
 }
-// 확장앱은 직접, 웹사이트는 우리 서버를 거쳐 읽습니다
+// 확장앱은 직접, 웹사이트는 Supabase 함수를 거쳐 읽습니다
 async function get(u) {
   if (isExt) return fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(15000) });
   const token = (await sb.auth.getSession()).data.session?.access_token;
-  const r = await fetch('/api/fetch?url=' + encodeURIComponent(u), { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(30000) });
+  const r = await fetch(conf.url + '/functions/v1/fetch?url=' + encodeURIComponent(u), { headers: { apikey: conf.key, authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw Error('HTTP ' + r.status);
   const status = +r.headers.get('x-page-status'), type = r.headers.get('x-page-type') || '', buf = await r.arrayBuffer();
   return { ok: status >= 200 && status < 300, status, url: decodeURIComponent(r.headers.get('x-page-url')), headers: new Headers({ 'content-type': type }), arrayBuffer: async () => buf, blob: async () => new Blob([buf], { type: type.split(';')[0] }) };

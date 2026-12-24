@@ -1,4 +1,4 @@
-import { isExt, store, local, mode, boot, signIn, linkSite, unlink, sb, setupError, defaults, NONE, host, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
+import { isExt, store, local, mode, boot, signIn, sb, setupError, defaults, NONE, host, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
 import { toData } from './cloud.js';
 
 const $ = id => document.getElementById(id);
@@ -197,12 +197,7 @@ async function importDlg() {
 }
 
 /* ---------- 관리: 카테고리, 백업, 계정 ---------- */
-function account() {
-  if (mode === 'cloud') return h('div', { className: 'acts' }, btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'), isExt && btn('웹사이트 연결 끊기', async () => { await sb.auth.signOut({ scope: 'local' }); unlink(); location.reload(); }, 'line'));
-  if (mode !== 'local') return null;
-  const site = h('input', { id: 'site', placeholder: 'jupjup.vercel.app', autocapitalize: 'off', spellcheck: false });
-  return h('div', { className: 'f' }, h('label', { htmlFor: 'site' }, '내 웹사이트와 연결 (휴대폰에서도 보기)'), h('div', { className: 'row' }, site, btn('연결', async () => { try { await linkSite(site.value); location.reload(); } catch (e) { console.error(e); toast('연결하지 못했습니다. 웹사이트 주소를 확인해 주세요.'); } })));
-}
+const account = () => mode === 'cloud' && h('div', { className: 'acts' }, btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'));
 function manage() {
   const row = c => { const color = h('input', { type: 'color', value: c.color, 'aria-label': '색' }), name = h('input', { value: c.name, 'aria-label': '카테고리 이름' }), r = h('div', { className: 'row' }, color, name, c.id === NONE ? null : btn('삭제', () => r.remove(), 'line')); r.get = () => ({ ...c, name: name.value.trim() || c.name, color: color.value }); return r; };
   const list = h('div', { className: 'list' }, ...cfg.cats.map(row));
@@ -289,6 +284,6 @@ $('loginForm').onsubmit = async e => {
 };
 
 const user = await boot();
-if (mode === 'setup') notice(setupError === 'secret-key' ? 'Vercel에 비밀 키(secret 또는 service_role)가 들어 있습니다. 공개용 키(publishable 또는 anon)로 바꾸고 다시 배포해 주세요.' : 'Vercel에 SUPABASE_URL과 SUPABASE_ANON_KEY를 넣고 다시 배포해 주세요.');
+if (mode === 'setup') notice(setupError ? 'config.json에 비밀 키(secret 또는 service_role)가 들어 있습니다. 바로 폐기하고 공개용 키로 바꿔주세요.' : '아직 준비 중입니다. 저장소를 연결하면 여기서 로그인할 수 있어요.');
 else if (mode === 'cloud' && !user) { $('login').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; }
 else await start();

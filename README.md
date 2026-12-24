@@ -7,7 +7,7 @@
 
 | 폴더 | 내용 |
 |---|---|
-| `public/` | 웹사이트 화면 (확장앱과 함께 씀) |
-| `api/` | Vercel 서버 함수: 연결 정보, 썸네일 가져오기 |
-| `supabase/` | 데이터베이스 설정 |
+| `docs/` | 웹사이트 화면. GitHub Pages로 열리고 확장앱과 함께 씀 |
+| `docs/config.json` | Supabase 주소와 공개용 키 |
+| `supabase/` | 데이터베이스 설정, 썸네일 가져오기 함수 |
 | `extension/` | 웨일 확장앱 전용 파일. `sh build-extension.sh`로 `dist/`에 묶음 |
