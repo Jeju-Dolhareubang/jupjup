@@ -63,7 +63,7 @@ function card(i) {
   sel.value = c.id;
   sel.onchange = () => move(i, sel.value);
   const el = h('article', {}, shot, h('div', { className: 'txt' }, h('h3', {}, h('a', link, i.title)), h('p', { className: 'site' }, host(i.url)), i.memo && h('p', { className: 'memo' }, i.memo)),
-    h('div', { className: 'meta' }, sel, h('button', { className: 'ghost', title: '편집', onclick: () => edit(i.id), 'aria-label': `${i.title} 편집` }, icon('edit'))));
+    h('div', { className: 'meta' }, sel, h('button', { className: 'ghost', title: '편집', onclick: () => edit(i.id), 'aria-label': `${i.title} 편집` }, icon('edit')), h('button', { className: 'ghost del', title: '삭제', onclick: () => removeCard(i.id, el), 'aria-label': `${i.title} 삭제` }, icon('trash'))));
   cards.set(i.id, { sig, el });
   return el;
 }
@@ -165,11 +165,19 @@ function move(i, to) {
   toast(`‘${cfg.cats.find(c => c.id === to).name}’로 옮겼습니다.`, '되돌리기', () => { cfg.rules = rules; saveCfg(); save(before); });
 }
 async function remove(id) {
-  const i = items.get(id), k = same(i.url), t = thumbs.has(id) ? await toData(thumbs.get(id)).catch(() => null) : null;
+  const i = items.get(id); if (!i) return;
+  const k = same(i.url), pic = thumbs.get(id), undo = () => { cfg.removed = cfg.removed.filter(x => x !== k); };
   items.delete(id); thumbs.delete(id); cfg.removed.push(k); draw();
-  pending++; try { await store.remove(['i:' + id, 't:' + id]); } catch (e) { items.set(id, i); if (t) thumbs.set(id, t); cfg.removed.pop(); draw(); return fail(e); } finally { pending--; }
+  // 되돌릴 때 쓸 썸네일은 저장소에서 지우기 전에 받아둡니다
+  pending++; let t = null;
+  try { t = pic ? await toData(pic).catch(() => null) : null; await store.remove(['i:' + id, 't:' + id]); } catch (e) { items.set(id, i); if (pic) thumbs.set(id, pic); undo(); draw(); return fail(e); } finally { pending--; }
   saveCfg();
-  toast('줍줍에서 뺐습니다.', '되돌리기', async () => { cfg.removed = cfg.removed.filter(x => x !== k); saveCfg(); await save(i); if (t) await setThumb(id, t); draw(); });
+  toast('줍줍에서 뺐습니다.', '되돌리기', async () => { undo(); saveCfg(); await save(i); if (t) await setThumb(id, t); draw(); });
+}
+// 카드에서 바로 빼기. 키보드로 쓸 때 위치를 잃지 않게 다음 카드로 옮깁니다.
+function removeCard(id, el) {
+  const all = [...$('grid').querySelectorAll('article')], next = all[all.indexOf(el) + 1] || all.at(-2);
+  remove(id); setTimeout(() => next?.isConnected && next.querySelector('.del')?.focus({ preventScroll: true }), 60);
 }
 
 /* ---------- 창 ---------- */
@@ -196,7 +204,7 @@ function edit(id) {
   } }, field('제목', title), field('카테고리', sel), field('메모', memo), field('주소', url),
     h('div', { className: 'f' }, '썸네일', prev, h('p', {}, '이미지를 복사해 이 창에 붙여넣거나 파일을 고르세요.'), file),
     mode !== 'demo' && h('div', { className: 'acts' }, btn('대표 이미지 다시 찾기', () => { close(); save({ ...items.get(id), state: 'wait' }); load([id]); }, 'line'), isExt && btn('화면 찍기', () => { close(); shoot([id]); }, 'line')),
-    h('div', { className: 'acts foot' }, btn('줍줍에서 빼기', () => { close(); remove(id); }, 'line push'), btn('취소', close, 'line'), h('button', {}, '저장')));
+    h('div', { className: 'acts foot' }, btn('취소', close, 'line'), h('button', {}, '저장')));
   open('레퍼런스 편집', form);
 }
 async function shoot(ids) {
