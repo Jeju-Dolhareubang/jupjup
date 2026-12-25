@@ -72,7 +72,7 @@ nav::before{content:"카테고리";display:block;padding:0 var(--spacing-16) var
 nav button{justify-content:flex-start;width:100%;height:auto;padding:var(--spacing-8) var(--spacing-16);border:0;border-radius:0;background:none;color:var(--text-primary);font-weight:var(--font-weight-semibold);opacity:var(--opacity-60);text-align:left}
 nav button:hover{opacity:1}
 nav button:focus-visible{outline-offset:-2px;opacity:1}
-nav button[aria-current=true]{opacity:1;color:var(--primary-blue-hover);background:var(--bg-secondary);box-shadow:inset var(--border-width-md) 0 0 var(--primary-blue)}
+nav button[aria-current=true]{opacity:1;color:var(--text-primary);background:var(--bg-secondary);box-shadow:inset var(--border-width-md) 0 0 var(--primary-dark)}
 nav i{width:8px;height:8px;margin:0 var(--spacing-4);border-radius:var(--radius-rounded);flex:none;background:var(--c)}
 nav span{margin-left:auto;font:var(--font-weight-medium) 12px/16px var(--font-family-sans);font-variant-numeric:tabular-nums}
 
@@ -85,7 +85,7 @@ h2{font:var(--font-weight-semibold) 24px/28px var(--font-family-sans);letter-spa
 #kinds{display:inline-flex;margin-bottom:var(--spacing-16);padding:var(--spacing-4);background:var(--bg-surface);border:var(--border-width-sm) solid var(--border-tertiary);border-radius:var(--radius-md)}
 #kinds button{height:auto;gap:var(--spacing-4);padding:6px var(--spacing-16);border:0;border-radius:var(--radius-md);background:none;color:var(--text-secondary);opacity:1}
 #kinds button:hover{color:var(--text-primary)}
-#kinds button[aria-pressed=true]{background:var(--bg-primary-strong);color:var(--text-inverse)}
+#kinds button[aria-pressed=true]{background:var(--primary-dark);color:var(--text-inverse)}
 #shoot,#upload{margin:0 var(--spacing-8) var(--spacing-16) 0}
 /* ProgressBar */
 #progress{margin-bottom:var(--spacing-16);color:var(--text-tertiary);font-weight:var(--font-weight-semibold)}
