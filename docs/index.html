@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data: blob: https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com https://*.kakaocdn.net; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>줍줍</title>
@@ -20,6 +20,8 @@
   <span id="ver" class="ver" hidden></span>
   <button id="importBtn" class="line" aria-label="즐겨찾기 가져오기"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#bookmark"/></svg><span class="wide">즐겨찾기 가져오기</span></button>
   <button id="moreBtn" class="line" aria-label="관리"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#gear"/></svg><span class="wide">관리</span></button>
+  <button id="me" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acct" hidden></button>
+  <div id="acct" hidden></div>
 </header>
 <div id="update" class="alert primary" role="status" hidden></div>
 <p id="demo" class="alert primary" hidden>미리보기입니다. 아래 14개는 예시 링크이고, 실제 썸네일과 웨일 즐겨찾기 연동은 확장앱으로 설치하면 동작합니다.</p>

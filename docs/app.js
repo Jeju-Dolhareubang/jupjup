@@ -1,6 +1,7 @@
 import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, version, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
 import { toData } from './cloud.js';
 import { navTools } from './nav.js';
+import { accountMenu } from './account.js';
 
 const $ = id => document.getElementById(id);
 // 화면에 들어가는 외부 값은 모두 textContent/속성으로만 넣습니다
@@ -240,7 +241,7 @@ async function importDlg() {
     })));
 }
 
-/* ---------- 관리: 카테고리, 백업, 계정 ---------- */
+/* ---------- 계정, 관리 ---------- */
 function password() {
   const pw = h('input', { id: 'newPw', type: 'password', autocomplete: 'new-password', minLength: 8, maxLength: 72, required: true });
   open('비밀번호 바꾸기', h('form', { async onsubmit(e) {
@@ -250,7 +251,11 @@ function password() {
     close(); toast('비밀번호를 바꿨습니다.');
   } }, field('새 비밀번호 (8자 이상)', pw), h('div', { className: 'acts foot' }, btn('취소', close, 'line'), h('button', {}, '바꾸기'))));
 }
-const account = () => mode === 'cloud' && h('div', { className: 'acts' }, user.app_metadata?.providers?.includes('email') !== false && btn('비밀번호 바꾸기', password, 'line'), btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'));
+const account = () => accountMenu({ $, h, icon, user, actions: [
+  user.app_metadata?.providers?.includes('email') !== false && ['key', '비밀번호 바꾸기', password],
+  ['shield', '개인정보처리방침', site() + 'privacy.html'],
+  ['out', '로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }],
+] });
 // 초기화: 담은 것만 비우고 카테고리는 남깁니다. 되돌릴 수 없어 한 번 더 확인합니다.
 function reset() {
   const all = [...items.values()], marks = all.filter(i => i.folder != null), some = marks.length > 0 && marks.length < all.length;
@@ -289,7 +294,6 @@ function manage() {
     btn('카테고리 추가', () => { const r = row({ id: crypto.randomUUID(), name: '새 카테고리', color: '#2b7fff', own: true }); list.prepend(r); r.querySelectorAll('input')[1].select(); }, 'line'),
     mode !== 'demo' && h('div', { className: 'acts' }, btn('백업 파일 저장', async () => { toast('백업 파일을 만드는 중입니다.'); const data = await store.all(), ks = Object.keys(data).filter(k => k.startsWith('t:')); for (let n = 0; n < ks.length; n += 6) await Promise.all(ks.slice(n, n + 6).map(async k => { data[k] = await toData(data[k]).catch(() => ''); })); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'reference-drawer', data })], { type: 'application/json' })), download: '줍줍-백업.json' }); a.click(); }, 'line'), btn('백업 불러오기', () => file.click(), 'line'), items.size > 0 && btn('초기화', reset, 'line'), file),
     phone && h('label', { className: 'ck' }, h('input', { type: 'checkbox', id: 'chrome', checked: inChrome, onchange: e => { inChrome = e.target.checked; try { localStorage.jupChrome = inChrome ? '1' : '0'; } catch {} cards.clear(); draw(); } }), '이 휴대폰에서 링크를 크롬 앱으로 열기'),
-    account(),
     h('div', { className: 'acts foot' }, btn('취소', close, 'line'), btn('저장', async () => {
       cfg.cats = nav.tidy([...list.children].map(r => r.get())); await saveCfg();
       const lost = [...items.values()].filter(i => !cfg.cats.some(c => c.id === i.cat)).map(i => ({ ...i, cat: NONE }));
@@ -333,6 +337,7 @@ const sp = new URLSearchParams(location.search), shared = findUrls(['url', 'text
 if (location.search) history.replaceState(null, '', location.pathname);
 
 async function start() {
+  if (mode === 'cloud') account();
   $('login').hidden = true; notice('레퍼런스를 불러오는 중입니다.');
   try { read(await store.all()); } catch (e) { console.error(e); return notice(/refs|settings|schema cache/.test(e.message || '') ? '데이터베이스 준비가 아직 안 됐습니다. 설치 안내의 schema.sql을 Supabase에서 실행해 주세요.' : '레퍼런스를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요. 오래 쓰지 않았다면 Supabase에서 프로젝트가 일시정지됐는지도 확인해 주세요.'); }
   $('notice').hidden = true; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = false; $('app').hidden = false;
