@@ -65,6 +65,9 @@ function card(i) {
   cards.set(i.id, { sig, el });
   return el;
 }
+// 통합 입력창: 링크가 있으면 담기, 아니면 검색어로 봅니다
+const term = () => { const v = $('link').value.trim(); return /^https?:/i.test(v) || findUrls(v).length ? '' : v; };
+const label = () => { $('go').textContent = term() ? '검색' : '담기'; };
 let queued = false;
 const draw = () => { if (!queued) { queued = true; setTimeout(() => { queued = false; paint(); }, 30); } };
 function paint() {
@@ -77,7 +80,7 @@ function paint() {
   $('cats').scrollLeft = x;
   if (focus) [...$('cats').children].find(b => b.dataset.id === focus)?.focus();
 
-  const q = $('q').value.trim().toLowerCase(), by = $('sort').value;
+  const q = term().toLowerCase(), by = $('sort').value;
   const here = all.filter(i => cat === 'all' || catOf(i).id === cat);
   for (const i of here) { kinds.all++; kinds[kindOf(i)]++; }
   $('kinds').hidden = kind === 'all' && [kinds.link, kinds.image, kinds.video].filter(Boolean).length < 2;
@@ -97,7 +100,7 @@ function paint() {
   $('progress').replaceChildren(`썸네일 불러오는 중 ${total - busy} / ${total}`, h('progress', { max: total || 1, value: total - busy, 'aria-hidden': 'true' }));
   const e = $('empty'); e.hidden = list.length > 0;
   if (!list.length) all.length
-    ? e.replaceChildren(h('h3', {}, '찾는 레퍼런스가 없어요'), h('p', {}, q ? '다른 단어로 검색하거나 전체에서 찾아보세요.' : '여기는 비어 있습니다.'), h('button', { className: 'line', onclick() { $('q').value = ''; cat = kind = 'all'; paint(); } }, '전체 보기'))
+    ? e.replaceChildren(h('h3', {}, '찾는 레퍼런스가 없어요'), h('p', {}, q ? '다른 단어로 검색하거나 전체에서 찾아보세요.' : '여기는 비어 있습니다.'), h('button', { className: 'line', onclick() { $('link').value = ''; label(); cat = kind = 'all'; paint(); } }, '전체 보기'))
     : e.replaceChildren(h('h3', {}, '웨일에 쌓아둔 즐겨찾기부터 꺼내볼까요?'), h('p', {}, '폴더를 고르면 카테고리를 나누고 썸네일을 불러옵니다. 원래 즐겨찾기는 바뀌지 않아요.'), h('button', { className: 'line', onclick: importDlg }, icon('bookmark'), '즐겨찾기 가져오기'));
 }
 let tt;
@@ -254,7 +257,16 @@ function manage() {
 }
 
 /* ---------- 시작 ---------- */
-$('add').onsubmit = e => { e.preventDefault(); if (!addText($('link').value)) return toast('링크 주소를 붙여넣어 주세요.'); $('link').value = ''; };
+$('add').onsubmit = e => {
+  e.preventDefault(); const v = $('link').value.trim();
+  if (!v) { $('link').focus(); return toast('담을 링크나 검색할 단어를 입력해 주세요.'); }
+  if (addText(v)) { $('link').value = ''; label(); } else $('link').blur(); // 검색은 이미 되어 있으니 휴대폰 키보드만 내립니다
+};
+let searching = false;
+$('link').oninput = () => {
+  const on = !!term(); if (on && !searching) cat = kind = 'all'; // 검색은 전체에서 시작하고, 카테고리로 좁힐 수 있습니다
+  searching = on; label(); draw();
+};
 // 화면 어디서든 붙여넣기와 끌어다 놓기
 const ONLY = '파일은 담지 않아요. 이미지나 영상이 있는 페이지의 링크를 붙여넣어 주세요.';
 const usable = () => !$('app').hidden && !dlg.open;
@@ -281,7 +293,7 @@ $('clip').onclick = async () => {
 
 $('importBtn').onclick = importDlg; $('moreBtn').onclick = manage;
 $('shoot').onclick = () => shoot([...items.values()].filter(i => i.state === 'none' && !thumbs.has(i.id)).map(i => i.id));
-$('q').oninput = draw; $('sort').onchange = () => { try { localStorage.sort = $('sort').value; } catch {} draw(); };
+$('sort').onchange = () => { try { localStorage.sort = $('sort').value; } catch {} draw(); };
 try { if (localStorage.sort) $('sort').value = localStorage.sort; } catch {}
 
 // 휴대폰 공유 메뉴로 넘어온 링크. 로그인이 필요하면 로그인한 뒤에 담습니다.
