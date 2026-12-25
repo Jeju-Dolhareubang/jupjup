@@ -106,8 +106,10 @@ function paint() {
   const list = here.filter(i => (kind === 'all' || kindOf(i) === kind) && (!q || [i.title, i.memo, i.url, i.desc, catOf(i).name].join(' ').toLowerCase().includes(q)));
   list.sort({ new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added, name: (a, b) => a.title.localeCompare(b.title, 'ko'), site: (a, b) => host(a.url).localeCompare(host(b.url)) }[by]);
   $('now').replaceChildren(cat === 'all' ? '전체' : cfg.cats.find(c => c.id === cat).name, h('span', {}, String(list.length)));
-  const els = list.map(card), g = $('grid');
-  if (els.length !== g.children.length || els.some((e, n) => g.children[n] !== e)) g.replaceChildren(...els);
+  const els = list.map(card), g = $('grid'), keep = new Set(els);
+  // 목록을 통째로 비우면 스크롤 위치를 잃으므로 바뀐 카드만 빼고 넣습니다
+  for (const c of [...g.children]) if (!keep.has(c)) c.remove();
+  els.forEach((e, n) => { if (g.children[n] !== e) g.insertBefore(e, g.children[n] || null); });
 
   const none = all.filter(i => i.state === 'none' && !thumbs.has(i.id)).length;
   $('shoot').hidden = !isExt || !none || busy > 0 || shooting;
