@@ -124,7 +124,7 @@ export function classify(it, cfg) {
   return m && ok(MIXED[m]) ? MIXED[m] : NONE;
 }
 // 사용자가 카테고리를 고치면 같은 사이트의 다음 링크에도 적용 (여러 분야가 섞인 사이트는 제외)
-export const learn = (cfg, url, cat) => { if (!isMixed(url) && cat !== NONE) cfg.rules[host(url)] = cat; };
+export const learn = (cfg, url, cat) => { if (host(url) && !isMixed(url) && cat !== NONE) cfg.rules[host(url)] = cat; };
 
 /* ---------- 링크 ---------- */
 export function cleanUrl(s) {
@@ -138,6 +138,9 @@ export function cleanUrl(s) {
 export const same = u => { try { const x = new URL(u); return (host(u) + x.pathname.replace(/\/$/, '') + x.search + (/^#[/!]/.test(x.hash) ? x.hash : '')); } catch { return u; } };
 export const findUrls = t => [...new Set(t.split(/[\s,]+/).filter(w => /^https?:\/\//i.test(w) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(w)).map(cleanUrl).filter(Boolean))];
 export const newItem = (url, x = {}) => ({ id: crypto.randomUUID(), url, title: host(url), memo: '', auto: true, added: Date.now(), state: 'wait', ...x });
+
+// 종류: 파일로 담은 것은 kind가 있고, 링크는 주소로 영상인지 봅니다
+export const kindOf = i => i.kind || (/^https?:\/\/([\w-]+\.)*(youtube\.com\/(watch|shorts|live|embed)|youtu\.be\/|vimeo\.com\/(\d|channels|showcase)|tiktok\.com\/(.+\/video|t\/)|(vm|vt)\.tiktok\.com\/|instagram\.com\/(.+\/)?reels?\/|tv\.naver\.com\/[vh]\/)/i.test(i.url) || /^https?:[^?#]+\.(mp4|webm|mov)([?#]|$)/i.test(i.url) ? 'video' : 'link');
 
 /* ---------- 썸네일 ---------- */
 export async function shrink(blob, max = 800) {
@@ -156,11 +159,21 @@ async function get(u) {
   return { ok: status >= 200 && status < 300, status, url: decodeURIComponent(r.headers.get('x-page-url')), headers: new Headers({ 'content-type': type }), arrayBuffer: async () => buf, blob: async () => new Blob([buf], { type: type.split(';')[0] }) };
 }
 
+// 유튜브와 비메오는 페이지 대신 공식 영상 정보(oEmbed)에서 제목과 썸네일을 읽습니다
+async function readVideo(url) {
+  const api = onSite(url, 'youtube.com') || onSite(url, 'youtu.be') ? 'https://www.youtube.com/oembed?format=xml&url=' : onSite(url, 'vimeo.com') ? 'https://vimeo.com/api/oembed.xml?url=' : '';
+  if (!api || kindOf({ url }) !== 'video') return null;
+  const r = await get(api + encodeURIComponent(url)); if (!r.ok) return null;
+  const d = new DOMParser().parseFromString(new TextDecoder().decode(await r.arrayBuffer()), 'text/xml'), t = k => d.querySelector(k)?.textContent.trim() || '';
+  const i = await get(t('thumbnail_url')); if (!i.ok) return null;
+  return { title: t('title').slice(0, 200), desc: t('author_name'), image: (await shrink(await i.blob())).data };
+}
 export async function readPage(url) {
+  const v = await readVideo(url).catch(() => null); if (v) return v;
   const r = await get(url);
   if (!r.ok) throw Error('HTTP ' + r.status);
   const type = r.headers.get('content-type') || '';
-  if (type.startsWith('image/')) return { image: (await shrink(await r.blob())).data };
+  if (type.startsWith('image/')) return { image: (await shrink(await r.blob())).data, kind: 'image' };
   const buf = await r.arrayBuffer();
   const cs = /charset=["']?([\w-]+)/i.exec(type)?.[1] || /charset=["']?([\w-]+)/i.exec(new TextDecoder('latin1').decode(buf.slice(0, 4096)))?.[1] || 'utf-8';
   let html; try { html = new TextDecoder(cs).decode(buf); } catch { html = new TextDecoder().decode(buf); }

@@ -7,7 +7,7 @@ const toBlob = d => { const [head, body] = d.split(','), s = atob(body); return 
 export const connect = c => globalThis.supabase.createClient(c.url, c.key, { auth: { detectSessionInUrl: false } });
 
 export function cloudStore(sb, uid) {
-  const box = sb.storage.from('thumbs'), paths = new Map(), KEY = 'signed:' + uid;
+  const files = sb.storage.from('media'), box = sb.storage.from('thumbs'), paths = new Map(), KEY = 'signed:' + uid;
   // 서명 주소를 재사용해야 브라우저가 이미지를 캐시합니다
   let signed = {}; try { signed = JSON.parse(localStorage[KEY] || '{}'); } catch {}
   async function sign(list) {
@@ -43,5 +43,16 @@ export function cloudStore(sb, uid) {
       const f = ids.map(i => paths.get(i)).filter(Boolean); ids.forEach(i => paths.delete(i)); if (f.length) await box.remove(f);
     },
     onChange() {},
+    async upload(id, blob) {
+      const p = `${uid}/${id}.${blob.type.split('/')[1].replace('quicktime', 'mov').replace('jpeg', 'jpg')}`;
+      must(await files.upload(p, blob, { contentType: blob.type, cacheControl: '31536000' })); return p;
+    },
+    media: async p => must(await files.createSignedUrl(p, 6 * 3600)).signedUrl,
+    drop: async ps => { must(await files.remove(ps)); },
+    // 올리다 중단됐거나 지운 뒤 남은 원본을 하루 뒤에 정리합니다
+    async sweep(keep) {
+      const old = must(await files.list(uid, { limit: 1000 })).filter(f => Date.parse(f.created_at) < Date.now() - 864e5).map(f => `${uid}/${f.name}`).filter(p => !keep.has(p));
+      if (old.length) must(await files.remove(old));
+    },
   };
 }
