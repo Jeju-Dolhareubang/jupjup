@@ -43,6 +43,8 @@ function enter(session) {
   return session.user;
 }
 /* 확장앱 새 버전 확인. 사이트의 version.json과 지금 실행 중인 버전, 폴더에 있는 버전을 비교합니다. */
+// 확장앱은 실행 중인 버전, 웹사이트는 올라가 있는 버전
+export const version = async () => isExt ? chrome.runtime.getManifest().version : (await fetch('version.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => null))?.version;
 const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 export async function update() {
   if (!isExt || !conf?.site) return null;

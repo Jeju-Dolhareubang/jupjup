@@ -1,4 +1,4 @@
-import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
+import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, version, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
 import { toData } from './cloud.js';
 import { navTools } from './nav.js';
 
@@ -449,6 +449,7 @@ if (invite) history.replaceState(null, '', location.pathname);
 const back = sp, failed = back.get('error') || /[#&]error=([^&]+)/.exec(location.hash)?.[1], fromExt = !isExt && back.get('from') === 'ext';
 if (back.has('code') || failed) history.replaceState(null, '', location.pathname);
 let user = await boot(), lost = false;
+version().then(v => { if (!v) return; $('ver').textContent = 'v ' + v; $('ver').setAttribute('aria-label', '버전 ' + v); $('ver').hidden = false; });
 async function showUpdate() {
   const u = await update(), box = $('update'); let skip = ''; try { skip = localStorage.jupSkip; } catch {}
   box.hidden = !u || !u.ready && skip === u.version; if (box.hidden) return;

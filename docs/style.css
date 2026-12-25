@@ -46,6 +46,8 @@ input[type=checkbox]:checked{border-color:var(--primary-dark);background:var(--c
 .ck input[type=radio]{appearance:none;width:16px;height:16px;margin:0;flex:none;border:var(--border-width-md) solid var(--border-secondary);border-radius:var(--radius-rounded);background:var(--bg-surface);cursor:pointer}
 .ck input[type=radio]:hover{border-color:var(--border-primary)}.ck input[type=radio]:checked{border:5px solid var(--primary-dark)}
 
+.logo:has(+.ver:not([hidden])){margin-right:0}
+.ver{margin:0 auto 0 var(--spacing-4);padding:var(--spacing-4) var(--spacing-12);border:var(--border-width-sm) solid var(--border-tertiary);border-radius:var(--radius-rounded);background:var(--bg-surface);font:var(--font-weight-semibold) 12px/16px var(--font-family-sans);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* 확장앱 새 버전 알림 */
 #update{align-items:center;justify-content:space-between;gap:var(--spacing-16);margin:var(--spacing-24) var(--spacing-40)}#update .acts{flex:none;margin:0}#update .dl{height:36px;padding:0 var(--spacing-12)}
 #up{width:100%;margin-top:var(--spacing-8)}
