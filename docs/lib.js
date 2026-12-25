@@ -47,7 +47,9 @@ export const socials = () => fetch(conf.url + '/auth/v1/settings', { headers: { 
 export const site = () => isExt ? conf.site : location.origin + location.pathname;
 export async function socialUrl(provider) {
   const { data, error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: site() + (isExt ? '?from=ext' : ''), skipBrowserRedirect: true } });
-  if (error) throw error; return data.url;
+  if (error) throw error;
+  // 카카오는 이메일 요청을 빼주는 함수를 거칩니다(supabase/functions/kakao)
+  return provider === 'kakao' ? conf.url + '/functions/v1/kakao' + new URL(data.url).search : data.url;
 }
 export async function finish(code) { const { data, error } = await sb.auth.exchangeCodeForSession(code); if (error) throw error; return enter(data.session); }
 // 초대가 확인된 사람인지. 코드를 주면 등록까지 합니다.
