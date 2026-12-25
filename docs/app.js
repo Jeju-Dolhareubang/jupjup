@@ -63,7 +63,7 @@ function card(i) {
   sel.value = c.id;
   sel.onchange = () => move(i, sel.value);
   const el = h('article', {}, shot, h('div', { className: 'txt' }, h('h3', {}, h('a', link, i.title)), h('p', { className: 'site' }, host(i.url)), i.memo && h('p', { className: 'memo' }, i.memo)),
-    h('div', { className: 'meta' }, sel, h('button', { className: 'ghost', title: '편집', onclick: () => edit(i.id), 'aria-label': `${i.title} 편집` }, icon('edit')), h('button', { className: 'ghost del', title: '삭제', onclick: () => removeCard(i.id, el), 'aria-label': `${i.title} 삭제` }, icon('trash'))));
+    h('div', { className: 'meta' }, sel, h('button', { className: 'ghost', title: '편집', onclick: () => edit(i.id), 'aria-label': `${i.title} 편집` }, icon('edit'))), h('button', { className: 'del', title: '삭제', onclick: () => removeCard(i.id, el), 'aria-label': `${i.title} 삭제` }, icon('trash')));
   cards.set(i.id, { sig, el });
   return el;
 }
