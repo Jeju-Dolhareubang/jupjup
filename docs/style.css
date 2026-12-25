@@ -49,13 +49,15 @@ input[type=checkbox]:checked{border-color:var(--primary-dark);background:var(--c
 .gnb .line{background:none;border-color:currentColor;color:inherit}.gnb .line:hover{background:var(--brand-hover);border-color:currentColor}
 .gnb button:focus-visible{outline-color:var(--color-black)}
 /* 통합 입력창: 링크는 담고, 단어는 검색 */
-#add{display:flex;align-items:center;gap:var(--spacing-4);flex:1;max-width:760px;height:48px;margin:0 auto 0 0;padding:0 var(--spacing-4) 0 var(--spacing-16);border-radius:var(--radius-lg);background:var(--bg-surface);color:var(--text-primary)}
+#add{display:flex;align-items:center;gap:var(--spacing-4);flex:1;max-width:760px;height:52px;margin:0 auto 0 0;border-bottom:var(--border-width-md) solid currentColor}
 #add[inert]{display:none}
-#add:focus-within,.drop #add{box-shadow:0 0 0 var(--border-width-md) var(--color-black)}
-.drop #add{background:var(--color-orange-50)}
-.omni{display:flex;align-items:center;gap:var(--spacing-8);flex:1;height:100%;cursor:text}.omni .i{width:20px;height:20px}
-.omni #link{flex:1;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font-size:16px;line-height:24px;letter-spacing:0}
-#add button{height:40px;flex:none}#add #clip{width:40px;padding:0}#add #clip .i{width:20px;height:20px}#add #go{min-width:64px;font-weight:var(--font-weight-semibold)}
+#add:focus-within,.drop #add{box-shadow:0 var(--border-width-md) 0 currentColor}
+.drop .gnb{background:var(--brand-hover)}
+.omni{display:flex;align-items:center;flex:1;height:100%;cursor:text}
+.omni #link{flex:1;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;caret-color:currentColor;font:var(--font-weight-semibold) 24px/28px var(--font-family-sans);letter-spacing:var(--letter-spacing-tight)}
+.omni #link::placeholder{color:inherit;opacity:.72}
+.omni #link::-webkit-search-cancel-button{appearance:none;width:20px;height:20px;background:currentColor;mask:var(--clear) center/contain no-repeat;cursor:pointer}
+#add button{height:40px;flex:none}#add #clip{width:40px;padding:0;color:inherit}#add #clip:hover{background:var(--brand-hover)}#add #clip .i{width:20px;height:20px}#add #go{min-width:64px;font-weight:var(--font-weight-semibold)}
 
 /* Alert */
 .alert{display:flex;padding:var(--spacing-16);border:var(--border-width-sm) solid var(--color-neutral-200);border-radius:var(--radius-lg);background:var(--bg-secondary);color:var(--text-secondary);font-weight:var(--font-weight-normal)}
@@ -147,10 +149,10 @@ input[type=color]{width:36px;height:36px;padding:var(--spacing-4);flex:none;bord
 #toast{position:fixed;left:50%;bottom:var(--spacing-24);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);display:flex;gap:var(--spacing-16);align-items:center;min-height:48px;padding:var(--spacing-4) var(--spacing-16);border-radius:var(--radius-lg);background:var(--primary-dark);color:var(--text-inverse);box-shadow:var(--shadow-dropdown);z-index:5}
 #toast button{background:none;color:var(--color-blue-300);padding:0 var(--spacing-8);margin-right:calc(var(--spacing-8)*-1);font-weight:var(--font-weight-semibold)}
 
-@media(max-width:1000px){.wide{display:none}.gnb>button{padding:0;width:44px}.gnb .logo{flex:none}#login{grid-template-columns:1fr;align-items:start}.show{display:none}}
+@media(max-width:1000px){.wide{display:none}.gnb>button{padding:0;width:44px}.gnb .logo{flex:none;margin-right:var(--spacing-24)}#login{grid-template-columns:1fr;align-items:start}.show{display:none}}
 @media(max-width:820px){
   /* 로고 줄 아래 한 줄을 통합 입력창으로 */
-  :root{--gnb:124px}body:has(#add[inert]){--gnb:64px}
+  :root{--gnb:136px}body:has(#add[inert]){--gnb:64px}
   .gnb{flex-wrap:wrap;align-content:center;padding:0 var(--spacing-16)}.gnb .logo{flex:none;margin-right:auto}
   #add{order:1;flex:1 0 100%;max-width:none}
   #demo,#notice{margin-inline:var(--spacing-16)}
