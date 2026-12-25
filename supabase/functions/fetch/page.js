@@ -20,7 +20,7 @@ async function check(u, isBad) {
   const ips = literal ? [name] : (await Promise.all(['A', 'AAAA'].map(t => Deno.resolveDns(name, t).catch(() => [])))).flat();
   if ((!ips.length && isBad === blocked) || ips.some(isBad)) throw new Refuse('address');
 }
-export async function pull(url, isBad = blocked) {
+export async function pull(url, isBad = blocked, headOnly = false) {
   const signal = AbortSignal.timeout(12000);
   let u = new URL(url), r;
   for (let n = 0; ; n++) {
@@ -31,13 +31,16 @@ export async function pull(url, isBad = blocked) {
     await r.body?.cancel(); if (n === 5) throw new Error('redirects');
     u = new URL(to, u);
   }
+  // 다른 화면 안에 띄워도 되는지 사이트가 밝힌 값
+  const frame = { xfo: r.headers.get('x-frame-options') || '', fa: (/(?:^|[;,])\s*frame-ancestors([^;,]*)/i.exec(r.headers.get('content-security-policy') || '') || [])[1] };
+  if (headOnly) { await r.body?.cancel(); return { status: r.status, type: r.headers.get('content-type') || '', url: u.href, body: null, frame }; }
   const type = r.headers.get('content-type') || '', img = type.startsWith('image/'), max = img ? IMG_MAX : HTML_MAX;
   if (!img && !/html|xml|^$/.test(type)) { await r.body?.cancel(); throw new Refuse('type'); }
   const out = []; let size = 0;
   if (r.body) for await (const c of r.body) { out.push(c); size += c.length; if (size > max) { if (img) throw new Refuse('size'); break; } }
-  return { status: r.status, type, url: u.href, body: new Blob(out).slice(0, max) };
+  return { status: r.status, type, url: u.href, body: new Blob(out).slice(0, max), frame };
 }
-const HEAD = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey', 'access-control-expose-headers': 'x-page-status, x-page-type, x-page-url', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+const HEAD = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey', 'access-control-expose-headers': 'x-page-status, x-page-type, x-page-url, x-page-xfo, x-page-fa', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 export const make = ({ url, key, isBad = blocked }) => async req => {
   const end = (status, body = null, h = {}) => new Response(body, { status, headers: { ...HEAD, ...h } });
   if (req.method === 'OPTIONS') return end(204);
@@ -46,10 +49,11 @@ export const make = ({ url, key, isBad = blocked }) => async req => {
   if (!/^Bearer \S+$/.test(auth)) return end(401);
   const who = await fetch(url + '/rest/v1/rpc/is_member', { headers: { apikey: req.headers.get('apikey') || key, authorization: auth }, signal: AbortSignal.timeout(8000) }).catch(() => null);
   if (!who?.ok || await who.json().catch(() => false) !== true) return end(401);
-  let to; try { to = new URL(new URL(req.url).searchParams.get('url')); } catch { return end(400); }
+  const ask = new URL(req.url).searchParams, plain = s => s.replace(/[^\x20-\x7e]/g, '').slice(0, 500);
+  let to; try { to = new URL(ask.get('url')); } catch { return end(400); }
   try {
-    const p = await pull(to.href, isBad);
+    const p = await pull(to.href, isBad, ask.has('head'));
     // 남의 HTML이 페이지로 열리지 않도록 단순 데이터로만 돌려줍니다
-    return end(200, p.body, { 'content-type': 'application/octet-stream', 'x-page-status': String(p.status), 'x-page-type': p.type.replace(/[^\x20-\x7e]/g, ''), 'x-page-url': encodeURIComponent(p.url) });
+    return end(200, p.body, { 'content-type': 'application/octet-stream', 'x-page-status': String(p.status), 'x-page-type': p.type.replace(/[^\x20-\x7e]/g, ''), 'x-page-url': encodeURIComponent(p.url), 'x-page-xfo': plain(p.frame.xfo), ...(p.frame.fa === undefined ? {} : { 'x-page-fa': plain(p.frame.fa) || "'none'" }) });
   } catch (e) { return end(e instanceof Refuse ? 422 : 502); }
 };

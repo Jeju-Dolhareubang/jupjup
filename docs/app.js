@@ -1,4 +1,4 @@
-import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, version, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
+import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, version, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, frameUrl, capture } from './lib.js';
 import { toData } from './cloud.js';
 import { navTools } from './nav.js';
 import { accountMenu } from './account.js';
@@ -56,7 +56,7 @@ function linkTo(url) {
 function card(i) {
   const c = catOf(i), sig = JSON.stringify([i, c, thumbs.get(i.id)?.slice(-32), cfg.cats.map(c => c.name)]), old = cards.get(i.id);
   if (old?.sig === sig) return old.el;
-  const t = thumbs.get(i.id), link = linkTo(i.url);
+  const t = thumbs.get(i.id), link = { ...linkTo(i.url), onclick: e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); view(i.id); } };
   const shot = h('a', { ...link, className: 'shot' + (i.state === 'wait' ? ' wait' : ''), tabIndex: -1, 'aria-hidden': 'true' }, kindOf(i) === 'video' && h('span', { className: 'play' }, icon('play')), t ? h('img', { src: t, alt: '', loading: 'lazy' }) : h('b', {}, host(i.url).split('.').slice(0, -1).join('.') || host(i.url)));
   shot.style.setProperty('--c', c.color);
   const sel = h('select', { 'aria-label': `${i.title} 카테고리` }, ...cfg.cats.map(x => h('option', { value: x.id }, x.name)));
@@ -182,10 +182,35 @@ function removeCard(id, el) {
 
 /* ---------- 창 ---------- */
 const dlg = $('dlg');
-const open = (title, ...kids) => { dlg.replaceChildren(h('div', { className: 'head' }, h('h2', { id: 'dlgT' }, title), h('button', { type: 'button', className: 'ghost', 'aria-label': '닫기', onclick: close }, icon('x'))), h('div', { className: 'in' }, ...kids)); dlg.scrollTop = 0; if (!dlg.open) dlg.showModal(); };
+const open = (title, ...kids) => { dlg.classList.remove('view'); dlg.replaceChildren(h('div', { className: 'head' }, h('h2', { id: 'dlgT' }, title), h('button', { type: 'button', className: 'ghost', 'aria-label': '닫기', onclick: close }, icon('x'))), h('div', { className: 'in' }, ...kids)); dlg.scrollTop = 0; if (!dlg.open) dlg.showModal(); };
 const close = () => dlg.close();
 const btn = (t, fn, cls = '') => h('button', { type: 'button', className: cls, onclick: fn }, t);
 const field = (t, el) => h('label', { className: 'f' }, t, el);
+
+// 레퍼런스 보기: 허용한 사이트는 창 안에서 바로, 막아둔 사이트는 큰 썸네일로
+function view(id) {
+  const i = items.get(id); if (!i) return;
+  const t = thumbs.get(id), state = h('p', { role: 'status' }, '사이트를 여는 중이에요.'), out = cls => h('a', { ...linkTo(i.url), className: 'btn ' + cls }, icon('open'), h('span', {}, '새 창으로 열기'));
+  const still = h('div', { className: 'still' }, t ? h('img', { src: t, alt: '' }) : h('b', {}, host(i.url)), state), stage = h('div', { className: 'stage' }, still);
+  open(i.title, stage);
+  dlg.classList.add('view');
+  dlg.querySelector('h2').after(h('span', { className: 'from' }, host(i.url)), out('line'));
+  const here = () => dlg.open && stage.isConnected;
+  const no = () => { if (!here()) return; stage.classList.add('no'); state.textContent = '이 사이트는 창 안에서 볼 수 없어요. 새 창에서 열어주세요.'; still.append(out('')); };
+  frameUrl(i.url).catch(() => null).then(src => {
+    if (!src) return no();
+    if (!here()) return;
+    const mine = new URL(src).origin === location.origin, tube = /^https:\/\/(www\.youtube|player\.vimeo)\.com\//.test(src);
+    // 띄운 사이트가 줍줍 화면을 다른 곳으로 옮기지 못하게 막아둡니다
+    const f = h('iframe', { title: i.title, allow: 'fullscreen; encrypted-media; picture-in-picture', referrerPolicy: tube ? 'strict-origin-when-cross-origin' : 'no-referrer' });
+    f.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox' + (mine ? '' : ' allow-same-origin'));
+    const show = () => stage.classList.add('on');
+    f.onload = show; setTimeout(show, 6000); f.src = src; stage.append(f);
+  });
+}
+// 바깥을 누르면 닫히는 것은 보기 창만. 편집 중인 내용은 지키려고 다른 창은 그대로 둡니다.
+dlg.addEventListener('click', e => { if (e.target === dlg && dlg.classList.contains('view')) close(); });
+dlg.addEventListener('close', () => { if (dlg.classList.contains('view')) { dlg.classList.remove('view'); dlg.replaceChildren(); } });
 
 function edit(id) {
   const i = items.get(id); let pic = null;
