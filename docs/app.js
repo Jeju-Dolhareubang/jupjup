@@ -1,5 +1,6 @@
 import { isExt, store, local, mode, boot, signIn, join, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
 import { toData } from './cloud.js';
+import { navTools } from './nav.js';
 
 const $ = id => document.getElementById(id);
 // 화면에 들어가는 외부 값은 모두 textContent/속성으로만 넣습니다
@@ -65,6 +66,18 @@ function card(i) {
   cards.set(i.id, { sig, el });
   return el;
 }
+const nav = navTools({ $, h, icon, get: () => cfg, redraw: () => draw(),
+  setCats(list) { cfg.cats = list; saveCfg(); draw(); },
+  rename(id, name) { cfg.cats = cfg.cats.map(c => c.id === id ? { ...c, name } : c); saveCfg(); draw(); toast('이름을 바꿨습니다.'); },
+  removeCat(id) {
+    const before = cfg.cats, c = before.find(c => c.id === id), had = [...items.values()].filter(i => i.cat === id);
+    cfg.cats = before.filter(c => c.id !== id); saveCfg(); had.length ? save(...had.map(i => ({ ...i, cat: NONE }))) : draw();
+    toast(had.length ? `‘${c.name}’을 지우고 ${had.length}개는 미분류로 옮겼습니다.` : `‘${c.name}’을 지웠습니다.`, '되돌리기', () => {
+      if (!cfg.cats.some(c => c.id === id)) { const list = [...cfg.cats]; list.splice(before.indexOf(c), 0, c); cfg.cats = nav.tidy(list); saveCfg(); }
+      const back = had.filter(i => items.get(i.id)?.cat === NONE).map(i => ({ ...items.get(i.id), cat: id })); back.length ? save(...back) : draw();
+    });
+  },
+});
 let queued = false;
 const draw = () => { if (!queued) { queued = true; setTimeout(() => { queued = false; paint(); }, 30); } };
 function paint() {
@@ -72,10 +85,14 @@ function paint() {
   for (const i of all) { const c = catOf(i).id; count[c] = (count[c] || 0) + 1; }
   if (cat !== 'all' && !cfg.cats.some(c => c.id === cat)) cat = 'all';
   const tab = (id, name, n, color) => { const b = h('button', { 'aria-current': String(cat === id), onclick: () => { cat = id; paint(); } }, color && h('i'), name, h('span', {}, String(n))); if (color) b.style.setProperty('--c', color); b.dataset.id = id; return b; };
-  const focus = document.activeElement?.dataset?.id, x = $('cats').scrollLeft;
-  $('cats').replaceChildren(tab('all', '전체', all.length, 'var(--primary-dark)'), ...cfg.cats.filter(c => count[c.id] || c.id === cat || c.own).map(c => tab(c.id, c.name, count[c.id] || 0, c.color)));
-  $('cats').scrollLeft = x;
-  if (focus) [...$('cats').children].find(b => b.dataset.id === focus)?.focus();
+  if (!nav.held()) { // 이름을 고치거나 끄는 중에는 목록을 다시 그리지 않습니다
+    const box = $('cats'), at = document.activeElement, row = at?.closest?.('.cat')?.dataset.cat, focus = at?.dataset?.id, x = box.scrollLeft, y = box.scrollTop;
+    const seen = nav.tidy(cfg.cats.filter(c => count[c.id] || c.id === cat || c.own || c.pin)), pins = seen.filter(c => c.pin), rest = seen.filter(c => !c.pin);
+    const rows = list => list.map(c => { const t = tab(c.id, c.name, count[c.id] || 0, c.color); if (c.pin) t.append(icon('pinned')); return nav.wrap(c, t); });
+    box.replaceChildren(tab('all', '전체', all.length, 'var(--primary-dark)'), ...(pins.length ? [h('p', { className: 'sec' }, '고정'), ...rows(pins)] : []), ...(rest.length ? [h('p', { className: 'sec' }, '카테고리'), ...rows(rest)] : []));
+    box.scrollLeft = x; box.scrollTop = y;
+    if (row && at.classList.contains('more')) box.querySelector(`.cat[data-cat="${CSS.escape(row)}"] .more`)?.focus(); else if (focus) [...box.querySelectorAll('button')].find(b => b.dataset.id === focus)?.focus();
+  }
 
   const q = $('q').value.trim().toLowerCase(), by = $('sort').value;
   const here = all.filter(i => cat === 'all' || catOf(i).id === cat);
@@ -270,7 +287,7 @@ function manage() {
     phone && h('label', { className: 'ck' }, h('input', { type: 'checkbox', id: 'chrome', checked: inChrome, onchange: e => { inChrome = e.target.checked; try { localStorage.jupChrome = inChrome ? '1' : '0'; } catch {} cards.clear(); draw(); } }), '이 휴대폰에서 링크를 크롬 앱으로 열기'),
     account(),
     h('div', { className: 'acts foot' }, btn('취소', close, 'line'), btn('저장', async () => {
-      cfg.cats = [...list.children].map(r => r.get()); await saveCfg();
+      cfg.cats = nav.tidy([...list.children].map(r => r.get())); await saveCfg();
       const lost = [...items.values()].filter(i => !cfg.cats.some(c => c.id === i.cat)).map(i => ({ ...i, cat: NONE }));
       close(); lost.length ? save(...lost) : draw();
     })));

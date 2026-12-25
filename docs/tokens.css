@@ -1,5 +1,6 @@
 /* 디자인 시스템 토큰 중 줍줍이 쓰는 것. 값은 ds의 src/tokens/tokens.css와 같습니다. */
 :root{
+  --text-danger-strong: var(--color-red-600);
   --color-white: #ffffff;
   --color-black: #000000;
   --color-gray-50: #f9fafb;
