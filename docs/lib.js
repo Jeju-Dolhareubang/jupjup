@@ -120,7 +120,7 @@ export const NONE = 'none';
 const COMMON = new Set(['디자인', 'design', '모음', '레퍼런스', '참고', '사이트', '카테고리']);
 export const defaults = () => ({
   cats: [...Object.entries(RULES).map(([id, r]) => ({ id, name: r.name, color: r.color })), { id: NONE, name: '미분류', color: '#a1a1a1' }],
-  rules: {}, removed: [], folders: [], auto: true,
+  rules: {}, removed: [], still: [], folders: [], auto: true,
 });
 
 export const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
@@ -190,20 +190,21 @@ const seen = new Map();
 export async function frameUrl(url) {
   for (const [re, base] of PLAY) { const m = re.exec(url); if (m) return isExt && base.includes('youtube') ? null : base + m[1]; } // 유튜브는 확장앱 화면 안 재생을 받아주지 않음
   if (seen.has(url)) return seen.get(url);
-  let r, xfo, fa;
+  let r, xfo, fa, bust;
   if (isExt) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
-    try { r = await fetch(url, { credentials: 'omit', signal: c.signal }); } finally { clearTimeout(t); }
-    xfo = r.headers.get('x-frame-options'); fa = /(?:^|[;,])\s*frame-ancestors([^;,]*)/i.exec(r.headers.get('content-security-policy') || '')?.[1]; c.abort();
+    r = await fetch(url, { credentials: 'omit', signal: c.signal });
+    xfo = r.headers.get('x-frame-options'); fa = /(^|[;,])\s*frame-ancestors(?=[\s;,]|$)/i.test(r.headers.get('content-security-policy') || '') ? 'site' : undefined;
+    bust = /html/.test(r.headers.get('content-type') || '') && /\b(?:top|parent)\.location(?:\.href)?\s*=(?!=)|\b(?:top|parent)\.location\.(?:replace|assign)\(/.test((await r.text().catch(() => '')).slice(0, 4e5));
   } else {
     const token = (await sb.auth.getSession()).data.session?.access_token;
     const p = await fetch(conf.url + '/functions/v1/fetch?head=1&url=' + encodeURIComponent(url), { headers: { apikey: conf.key, authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(9000) });
     if (!p.ok || p.headers.get('x-page-xfo') === null) return null;
-    r = { ok: /^2/.test(p.headers.get('x-page-status')), url: decodeURIComponent(p.headers.get('x-page-url')) }; xfo = p.headers.get('x-page-xfo'); fa = p.headers.get('x-page-fa') ?? undefined;
+    r = { ok: /^2/.test(p.headers.get('x-page-status')), url: decodeURIComponent(p.headers.get('x-page-url')) }; xfo = p.headers.get('x-page-xfo'); fa = p.headers.get('x-page-fa') ?? undefined; bust = !!p.headers.get('x-page-bust');
   }
   // frame-ancestors가 있으면 X-Frame-Options보다 우선합니다
-  const free = fa === undefined ? !xfo : !isExt && /(^|\s)(\*|https:)(\s|$)/.test(fa);
-  const hash = new URL(url).hash, out = r.ok && free && r.url.startsWith('https:') ? r.url.split('#')[0] + hash : null;
+  const free = fa === undefined ? !xfo : !isExt && fa.split(',').every(x => /(^|\s)(\*|https:)(\s|$)/.test(x));
+  const hash = new URL(url).hash, out = r.ok && free && !bust && r.url.startsWith('https:') ? r.url.split('#')[0] + hash : null;
   seen.set(url, out); return out;
 }
 

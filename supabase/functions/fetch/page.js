@@ -20,27 +20,35 @@ async function check(u, isBad) {
   const ips = literal ? [name] : (await Promise.all(['A', 'AAAA'].map(t => Deno.resolveDns(name, t).catch(() => [])))).flat();
   if ((!ips.length && isBad === blocked) || ips.some(isBad)) throw new Refuse('address');
 }
-export async function pull(url, isBad = blocked, headOnly = false) {
+// 정책이 여러 개면 모두 지켜야 하므로 쉼표로 이어 전부 돌려줍니다
+const ancestors = csp => { const l = [...(csp || '').matchAll(/(?:^|[;,])\s*frame-ancestors(?=[\s;,]|$)([^;,]*)/gi)].map(m => m[1].trim() || "'none'"); return l.length ? l.join(',') : undefined; };
+const BUST = /\b(?:top|parent)\.location(?:\.href)?\s*=(?!=)|\b(?:top|parent)\.location\.(?:replace|assign)\(/;
+export async function pull(url, isBad = blocked, headOnly = false, ua = '') {
   const signal = AbortSignal.timeout(12000);
   let u = new URL(url), r;
   for (let n = 0; ; n++) {
     await check(u, isBad); // 이동할 때마다 다시 검사
-    r = await fetch(u, { redirect: 'manual', signal, headers: { 'user-agent': 'Mozilla/5.0 (compatible; LinkPreview/1.0)', accept: 'text/html,application/xhtml+xml,image/*;q=0.9,*/*;q=0.5', 'accept-language': 'ko,en;q=0.8' } });
+    r = await fetch(u, { redirect: 'manual', signal, headers: { 'user-agent': ua || 'Mozilla/5.0 (compatible; LinkPreview/1.0)', accept: 'text/html,application/xhtml+xml,image/*;q=0.9,*/*;q=0.5', 'accept-language': 'ko,en;q=0.8' } });
     const to = r.headers.get('location');
     if (![301, 302, 303, 307, 308].includes(r.status) || !to) break;
     await r.body?.cancel(); if (n === 5) throw new Error('redirects');
     u = new URL(to, u);
   }
   // 다른 화면 안에 띄워도 되는지 사이트가 밝힌 값
-  const frame = { xfo: r.headers.get('x-frame-options') || '', fa: (/(?:^|[;,])\s*frame-ancestors([^;,]*)/i.exec(r.headers.get('content-security-policy') || '') || [])[1] };
-  if (headOnly) { await r.body?.cancel(); return { status: r.status, type: r.headers.get('content-type') || '', url: u.href, body: null, frame }; }
+  const frame = { xfo: r.headers.get('x-frame-options') || '', fa: ancestors(r.headers.get('content-security-policy')) };
+  if (headOnly) {
+    // 머리글로 막지 않아도 스크립트로 스스로 빠져나가는 사이트가 있어 앞부분을 살펴봅니다
+    let text = ''; const d = new TextDecoder('latin1');
+    if (r.body && /html/.test(r.headers.get('content-type') || '')) for await (const c of r.body) { text += d.decode(c, { stream: true }); if (text.length > 4e5) break; } else await r.body?.cancel();
+    return { status: r.status, type: r.headers.get('content-type') || '', url: u.href, body: null, frame: { ...frame, bust: BUST.test(text) } };
+  }
   const type = r.headers.get('content-type') || '', img = type.startsWith('image/'), max = img ? IMG_MAX : HTML_MAX;
   if (!img && !/html|xml|^$/.test(type)) { await r.body?.cancel(); throw new Refuse('type'); }
   const out = []; let size = 0;
   if (r.body) for await (const c of r.body) { out.push(c); size += c.length; if (size > max) { if (img) throw new Refuse('size'); break; } }
   return { status: r.status, type, url: u.href, body: new Blob(out).slice(0, max), frame };
 }
-const HEAD = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey', 'access-control-expose-headers': 'x-page-status, x-page-type, x-page-url, x-page-xfo, x-page-fa', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+const HEAD = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey', 'access-control-expose-headers': 'x-page-status, x-page-type, x-page-url, x-page-xfo, x-page-fa, x-page-bust', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 export const make = ({ url, key, isBad = blocked }) => async req => {
   const end = (status, body = null, h = {}) => new Response(body, { status, headers: { ...HEAD, ...h } });
   if (req.method === 'OPTIONS') return end(204);
@@ -52,8 +60,8 @@ export const make = ({ url, key, isBad = blocked }) => async req => {
   const ask = new URL(req.url).searchParams, plain = s => s.replace(/[^\x20-\x7e]/g, '').slice(0, 500);
   let to; try { to = new URL(ask.get('url')); } catch { return end(400); }
   try {
-    const p = await pull(to.href, isBad, ask.has('head'));
+    const p = await pull(to.href, isBad, ask.has('head'), ask.has('head') ? (req.headers.get('user-agent') || '').slice(0, 300) : ''); // 브라우저마다 답이 다른 사이트가 있어 확인할 때는 쓰는 사람의 브라우저 이름으로
     // 남의 HTML이 페이지로 열리지 않도록 단순 데이터로만 돌려줍니다
-    return end(200, p.body, { 'content-type': 'application/octet-stream', 'x-page-status': String(p.status), 'x-page-type': p.type.replace(/[^\x20-\x7e]/g, ''), 'x-page-url': encodeURIComponent(p.url), 'x-page-xfo': plain(p.frame.xfo), ...(p.frame.fa === undefined ? {} : { 'x-page-fa': plain(p.frame.fa) || "'none'" }) });
+    return end(200, p.body, { 'content-type': 'application/octet-stream', 'x-page-status': String(p.status), 'x-page-type': p.type.replace(/[^\x20-\x7e]/g, ''), 'x-page-url': encodeURIComponent(p.url), 'x-page-xfo': plain(p.frame.xfo), 'x-page-bust': p.frame.bust ? '1' : '', ...(p.frame.fa === undefined ? {} : { 'x-page-fa': plain(p.frame.fa) }) });
   } catch (e) { return end(e instanceof Refuse ? 422 : 502); }
 };

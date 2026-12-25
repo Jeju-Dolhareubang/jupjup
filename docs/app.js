@@ -63,7 +63,8 @@ function card(i) {
   sel.value = c.id;
   sel.onchange = () => move(i, sel.value);
   const el = h('article', {}, shot, h('div', { className: 'txt' }, h('h3', {}, h('a', link, i.title)), h('p', { className: 'site' }, host(i.url)), i.memo && h('p', { className: 'memo' }, i.memo)),
-    h('div', { className: 'meta' }, sel, h('button', { className: 'ghost', title: '편집', onclick: () => edit(i.id), 'aria-label': `${i.title} 편집` }, icon('edit'))), h('button', { className: 'del', title: '삭제', onclick: () => removeCard(i.id, el), 'aria-label': `${i.title} 삭제` }, icon('trash')));
+    h('div', { className: 'meta' }, sel, h('a', { ...linkTo(i.url), className: 'btn ghost', title: '새 창으로 열기', 'aria-label': `${i.title} 새 창으로 열기` }, icon('open'))),
+    h('div', { className: 'tools' }, h('button', { title: '편집', onclick: () => edit(i.id), 'aria-label': `${i.title} 편집` }, icon('edit')), h('button', { className: 'del', title: '삭제', onclick: () => removeCard(i.id, el), 'aria-label': `${i.title} 삭제` }, icon('trash'))));
   cards.set(i.id, { sig, el });
   return el;
 }
@@ -196,7 +197,15 @@ function view(id) {
   dlg.classList.add('view');
   dlg.querySelector('h2').after(h('span', { className: 'from' }, host(i.url)), out('line'));
   const here = () => dlg.open && stage.isConnected;
-  const no = () => { if (!here()) return; stage.classList.add('no'); state.textContent = '이 사이트는 창 안에서 볼 수 없어요. 새 창에서 열어주세요.'; still.append(out('')); };
+  const name = host(i.url), mark = on => { cfg.still = (cfg.still || []).filter(x => x !== name); if (on) cfg.still.push(name); saveCfg(); };
+  // chosen: 화면이 비어 보여 직접 썸네일로 바꾼 사이트
+  const no = chosen => {
+    if (!here()) return;
+    stage.querySelector('iframe')?.remove(); stage.querySelector('.hint')?.remove(); stage.classList.remove('on'); stage.classList.add('no');
+    state.textContent = chosen ? '이 사이트는 썸네일로 보여드려요. 새 창에서 열면 제대로 볼 수 있어요.' : '이 사이트는 창 안에서 볼 수 없어요. 새 창에서 열어주세요.';
+    still.append(h('div', { className: 'acts' }, out(''), !!chosen && btn('창 안에서 다시 열기', () => { mark(false); view(id); }, 'line')));
+  };
+  if (cfg.still?.includes(name)) return no(true);
   frameUrl(i.url).catch(() => null).then(src => {
     if (!src) return no();
     if (!here()) return;
@@ -205,7 +214,9 @@ function view(id) {
     const f = h('iframe', { title: i.title, allow: 'fullscreen; encrypted-media; picture-in-picture', referrerPolicy: tube ? 'strict-origin-when-cross-origin' : 'no-referrer' });
     f.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox' + (mine ? '' : ' allow-same-origin'));
     const show = () => stage.classList.add('on');
-    f.onload = show; setTimeout(show, 6000); f.src = src; stage.append(f);
+    f.onload = show; setTimeout(show, 6000); f.src = src;
+    // 안이 비었는지는 브라우저가 알려주지 않아, 직접 바꾸면 그 사이트를 기억합니다
+    stage.append(f, h('div', { className: 'hint' }, h('span', {}, '화면이 비어 보이나요?'), btn('썸네일로 보기', () => { mark(true); no(true); }, 'line')));
   });
 }
 // 바깥을 누르면 닫히는 것은 보기 창만. 편집 중인 내용은 지키려고 다른 창은 그대로 둡니다.

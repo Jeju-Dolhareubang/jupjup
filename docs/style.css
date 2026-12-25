@@ -15,8 +15,8 @@ button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:va
 button:hover,.btn:hover{opacity:var(--opacity-80)}
 :is(button,.btn).line{background:var(--bg-surface);border-color:var(--border-tertiary);color:var(--text-primary);opacity:1}
 :is(button,.btn).line:hover{background:var(--bg-default);border-color:var(--border-secondary)}
-button.ghost{background:none;color:var(--text-primary);opacity:1}
-button.ghost:hover{background:var(--bg-default)}
+:is(button,.btn).ghost{background:none;color:var(--text-primary);opacity:1}
+:is(button,.btn).ghost:hover{background:var(--bg-default)}
 button.red{background:var(--bg-danger-strong);color:var(--text-inverse)}
 button.lg{height:44px;padding:0 var(--spacing-16);font-weight:var(--font-weight-semibold)}
 button.xl{height:48px;padding:0 var(--spacing-24);font:var(--font-weight-semibold) 16px/24px var(--font-family-sans);letter-spacing:0}
@@ -145,11 +145,12 @@ article:hover{box-shadow:var(--shadow-dropdown)}
 .meta{display:flex;align-items:center;justify-content:space-between;gap:var(--spacing-4);padding:var(--spacing-8)}
 .meta select{width:auto;min-width:0;margin-right:auto;field-sizing:content;max-width:100%;height:36px;padding:0 28px 0 var(--spacing-8);border-color:transparent;background-color:transparent;background-position:right var(--spacing-8) center;background-size:12px;color:var(--text-secondary)}
 .meta select:hover{background-color:var(--bg-default)}
-.meta button{padding:0;flex:none;color:var(--text-tertiary)}.meta button:hover{color:var(--text-primary)}
-/* 삭제: 마우스를 올리거나 키보드로 들어온 카드에만 보입니다. 호버가 없는 휴대폰에서는 늘 보입니다. */
-.del{position:absolute;right:var(--spacing-8);top:var(--spacing-8);z-index:2;width:36px;padding:0;border:0;background:var(--bg-surface);color:var(--text-primary);box-shadow:var(--shadow-dropdown);opacity:1;transition:opacity .12s}
-.del:hover{background:var(--bg-danger-weak);color:var(--text-danger-strong)}
-@media(hover:hover){article:not(:hover,:focus-within) .del{opacity:0}}
+.meta .btn{width:36px;padding:0;flex:none;color:var(--text-tertiary)}.meta .btn:hover{color:var(--text-primary)}
+/* 편집과 삭제: 마우스를 올리거나 키보드로 들어온 카드에만 보입니다. 호버가 없는 휴대폰에서는 늘 보입니다. */
+.tools{position:absolute;right:var(--spacing-8);top:var(--spacing-8);z-index:2;display:flex;gap:var(--spacing-4);transition:opacity .12s}
+.tools button{width:36px;padding:0;border:0;background:var(--bg-surface);color:var(--text-primary);box-shadow:var(--shadow-dropdown);opacity:1}
+.tools button:hover{background:var(--bg-default)}.tools .del:hover{background:var(--bg-danger-weak);color:var(--text-danger-strong)}
+@media(hover:hover){article:not(:hover,:focus-within) .tools{opacity:0}}
 
 #empty{display:flex;flex-direction:column;align-items:center;gap:var(--spacing-8);padding:80px var(--spacing-24);border-radius:var(--radius-lg);background:var(--bg-surface);box-shadow:var(--shadow-card);text-align:center}
 #empty h3{font:var(--font-weight-semibold) 20px/26px var(--font-family-sans)}
@@ -196,11 +197,13 @@ dialog.view[open]{display:flex;flex-direction:column}
 .view .from{flex:none;max-width:30%;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--font-weight-normal) 14px/20px var(--font-family-sans);color:var(--text-tertiary)}
 .btn{text-decoration:none}.view .btn{flex:none}.view .in{flex:1;min-height:0;padding:0}
 .stage{position:relative;height:100%;background:var(--bg-default)}
-.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg-surface);opacity:0;transition:opacity .2s}.stage.on iframe{opacity:1}
+.stage iframe{position:absolute;inset:0;width:100%;height:calc(100% - 52px);border:0;background:var(--bg-surface);opacity:0;transition:opacity .2s}.stage.on iframe{opacity:1}
+.hint{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:center;gap:var(--spacing-12);height:52px;background:var(--bg-surface);border-top:var(--border-width-sm) solid var(--border-tertiary);font:var(--font-weight-normal) 14px/20px var(--font-family-sans);color:var(--text-secondary);opacity:0}.stage.on .hint{opacity:1}
+.still .acts{justify-content:center;margin:0}
 .still{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--spacing-16);padding:var(--spacing-24);text-align:center}
 .still img{max-width:min(800px,100%);min-height:0;max-height:70%;border-radius:var(--radius-lg);box-shadow:var(--shadow-card);object-fit:contain}
 .still b{font:var(--font-weight-semibold) 28px/36px var(--font-family-sans)}.still p{font:var(--font-weight-normal) 14px/20px var(--font-family-sans);color:var(--text-secondary)}
-@media(max-width:560px){dialog.view{width:100vw;height:100dvh;max-height:none;border-radius:0}.view .from,.view .head .btn span{display:none}.view .head{padding-left:var(--spacing-16)}.view .head h2{margin-right:auto}.view .head .btn{width:44px;padding:0}}
+@media(max-width:560px){dialog.view{width:100vw;height:100dvh;max-height:none;border-radius:0}.shot.wait::after{display:none}.view .from,.view .head .btn span{display:none}.view .head{padding-left:var(--spacing-16)}.view .head h2{margin-right:auto}.view .head .btn{width:44px;padding:0}}
 .in>p,.in>form>p,.f p{margin-bottom:var(--spacing-16);font:var(--font-weight-normal) 14px/20px var(--font-family-sans);color:var(--text-tertiary)}.f p{margin:0}
 .acts{display:flex;flex-wrap:wrap;gap:var(--spacing-8);margin-top:var(--spacing-16)}.acts .push{margin-right:auto}
 .acts.foot{position:sticky;bottom:0;justify-content:flex-end;margin:var(--spacing-24) calc(var(--spacing-24)*-1) calc(var(--spacing-24)*-1);padding:var(--spacing-12) var(--spacing-24);background:var(--bg-surface);border-top:var(--border-width-sm) solid var(--border-tertiary)}
@@ -242,7 +245,7 @@ input[type=color]{width:36px;height:36px;padding:var(--spacing-4);flex:none;bord
 /* 손가락으로 누르는 기기: 44px, 입력 글자는 16px(아이폰 자동 확대 방지) */
 @media(pointer:coarse){
   #menu button{height:44px}
-  .btn,button:not(.xl,#kinds *,#menu *,.more),.field.sm,select.sm,.meta select{height:44px}:is(.meta button,.del),.gnb>button,.head button{width:44px}#kinds button{height:36px}
+  .btn,button:not(.xl,#kinds *,#menu *,.more,.tools *),.field.sm,select.sm,.meta select{height:44px}.meta .btn,.gnb>button,.head button{width:44px}#kinds button{height:36px}
   input:not([type=checkbox],[type=radio],[type=file],[type=color]),textarea,.f select,.field input:is(#link,#q){font-size:16px}
  
 }
