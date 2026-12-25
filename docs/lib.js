@@ -42,6 +42,17 @@ function enter(session) {
   store = cloudStore(sb, session.user.id);
   return session.user;
 }
+/* 확장앱 새 버전 확인. 사이트의 version.json과 지금 실행 중인 버전, 폴더에 있는 버전을 비교합니다. */
+const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+export async function update() {
+  if (!isExt || !conf?.site) return null;
+  const read = u => fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const now = chrome.runtime.getManifest().version, [last, disk] = await Promise.all([read(conf.site + 'version.json'), read(chrome.runtime.getURL('manifest.json'))]);
+  // 새 파일을 덮어썼지만 웨일이 아직 옛 버전을 실행 중이면 적용만 하면 됩니다
+  if (disk && newer(disk.version, now)) return { ready: true, version: disk.version };
+  return last && /^[\d.]+$/.test(last.version) && newer(last.version, now) ? { version: last.version, note: String(last.note || ''), url: conf.site + 'jupjup-whale.zip' } : null;
+}
+
 /* SNS 로그인: Supabase에서 켜둔 것만 버튼으로 보입니다 */
 export const socials = () => fetch(conf.url + '/auth/v1/settings', { headers: { apikey: conf.key } }).then(r => r.json()).then(s => ['google', 'kakao'].filter(p => s.external?.[p])).catch(() => []);
 export const site = () => isExt ? conf.site : location.origin + location.pathname;

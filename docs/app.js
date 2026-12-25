@@ -1,4 +1,4 @@
-import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
+import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
 import { toData } from './cloud.js';
 import { navTools } from './nav.js';
 
@@ -449,6 +449,14 @@ if (invite) history.replaceState(null, '', location.pathname);
 const back = sp, failed = back.get('error') || /[#&]error=([^&]+)/.exec(location.hash)?.[1], fromExt = !isExt && back.get('from') === 'ext';
 if (back.has('code') || failed) history.replaceState(null, '', location.pathname);
 let user = await boot(), lost = false;
+async function showUpdate() {
+  const u = await update(), box = $('update'); let skip = ''; try { skip = localStorage.jupSkip; } catch {}
+  box.hidden = !u || !u.ready && skip === u.version; if (box.hidden) return;
+  if (u.ready) return box.replaceChildren(h('p', {}, h('b', {}, '새 버전을 적용할 준비가 됐어요.'), ' 누르면 줍줍이 닫혀요. 확장앱 아이콘에서 다시 열어주세요. whale://extensions의 ‘개발자 모드’는 켜져 있어야 해요.'), h('div', { className: 'acts' }, btn('적용하기', () => chrome.runtime.reload())));
+  box.replaceChildren(h('p', {}, h('b', {}, `확장앱 새 버전 ${u.version}이 나왔어요.`), u.note && ` ${u.note}.`, h('br'), '받은 파일의 압축을 풀고, 안의 파일을 전부 기존 reference-drawer 폴더에 덮어쓴 다음 이 화면으로 돌아오세요.'),
+    h('div', { className: 'acts' }, btn('나중에', () => { try { localStorage.jupSkip = u.version; } catch {} box.hidden = true; }, 'line'), h('a', { className: 'dl', href: u.url }, '새 버전 받기')));
+}
+if (isExt) { showUpdate(); addEventListener('focus', showUpdate); }
 if (mode === 'cloud' && !fromExt && back.has('code') && !user) try { user = await finish(back.get('code')); } catch (e) { console.error(e); lost = true; }
 if (mode === 'setup') notice(setupError ? 'config.json에 비밀 키(secret 또는 service_role)가 들어 있습니다. 바로 폐기하고 공개용 키로 바꿔주세요.' : '아직 준비 중입니다. 저장소를 연결하면 여기서 로그인할 수 있어요.');
 else if (fromExt) notice('확장앱으로 돌아가면 이어서 진행됩니다. 이 탭은 닫아도 됩니다.');

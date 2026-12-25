@@ -2,6 +2,9 @@
 # 웹과 확장앱은 docs/ 의 같은 화면 코드를 씁니다. 여기서 확장앱 폴더를 만듭니다.
 set -e
 cd "$(dirname "$0")"
+# 확장앱 버전은 두 파일이 같아야 합니다. 올리면 이미 설치한 사람에게 새 버전 알림이 갑니다.
+V=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' extension/manifest.json)
+grep -q "\"version\": \"$V\"" docs/version.json || { echo "버전이 다릅니다: extension/manifest.json, docs/version.json" >&2; exit 1; }
 rm -rf dist/reference-drawer && mkdir -p dist/reference-drawer
 cp -r docs/. extension/. dist/reference-drawer/
 rm -f dist/reference-drawer/app.webmanifest

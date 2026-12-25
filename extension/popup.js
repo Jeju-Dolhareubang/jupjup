@@ -1,8 +1,9 @@
-import { store, boot, mode, defaults, classify, learn, cleanUrl, same, newItem, readPage, shrink } from './lib.js';
+import { store, boot, mode, defaults, classify, learn, cleanUrl, same, newItem, readPage, shrink, update } from './lib.js';
 const $ = id => document.getElementById(id), pics = {};
 const openLib = async () => { const u = chrome.runtime.getURL('index.html'), [t] = await chrome.tabs.query({ url: u }); t ? (await chrome.tabs.update(t.id, { active: true }), await chrome.windows.update(t.windowId, { focused: true })) : await chrome.tabs.create({ url: u }); close(); };
 $('lib').onclick = $('lib2').onclick = openLib;
 const user = await boot();
+update().then(u => { let skip = ''; try { skip = localStorage.jupSkip; } catch {} $('up').hidden = !u || !u.ready && skip === u.version; }); $('up').onclick = openLib;
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }), all = mode === 'cloud' && !user ? {} : await store.all({ thumbs: false }).catch(() => null), cfg = { ...defaults(), ...all?.cfg };
 const url = /^https?:/.test(tab?.url || '') ? cleanUrl(tab.url) : null;
 const stop = m => { $('f').hidden = true; $('no').hidden = false; $('why').textContent = m; };
