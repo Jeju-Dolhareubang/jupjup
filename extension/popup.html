@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>줍줍에 담기</title><link rel="stylesheet" href="style.css"></head>
 <body class="popup">
-<h1>줍줍에 담기</h1>
+<h1 class="logo"><img src="icons/192.png" alt="">줍줍에 담기</h1>
 <form id="f" hidden>
   <div class="picks">
     <label><input type="radio" name="pic" value="shot" checked><div id="shot">화면 찍는 중</div>지금 화면</label>
@@ -10,9 +10,9 @@
   <label class="f">제목<input id="title"></label>
   <label class="f">카테고리<select id="cat"></select></label>
   <label class="f">메모<input id="memo" placeholder="뭐가 좋았나요?"></label>
-  <button id="go">담기</button> <button type="button" class="line" id="lib">줍줍 열기</button>
+  <div class="acts"><button type="button" class="line lg" id="lib">줍줍 열기</button><button id="go" class="lg">담기</button></div>
 </form>
-<div id="no" hidden><p id="why"></p><button id="lib2">줍줍 열기</button></div>
+<div id="no" hidden><p id="why" class="alert"></p><div class="acts"><button id="lib2" class="line lg">줍줍 열기</button></div></div>
 <script src="vendor/supabase.js"></script>
 <script type="module" src="popup.js"></script>
 </body></html>

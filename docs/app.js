@@ -9,6 +9,7 @@ const h = (tag, props = {}, ...kids) => {
   e.append(...kids.filter(k => k != null && k !== false));
   return e;
 };
+const icon = n => { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', 'icons/phosphor.svg#' + n); s.append(u); return s; };
 let cfg = defaults(), items = new Map(), thumbs = new Map(), cat = 'all', kind = 'all', busy = 0, total = 0, shooting = false;
 
 /* ---------- 불러오기 / 저장 ---------- */
@@ -18,8 +19,14 @@ const SAMPLE = [
   ['https://www.underconsideration.com/brandnew/', 'Brand New, 리브랜딩 전후 비교', '로고 바뀐 이유까지 정리돼 있음'], ['https://lottiefiles.com', 'LottieFiles'], ['https://component.gallery', 'The Component Gallery'],
   ['https://phosphoricons.com', 'Phosphor Icons'], ['https://land-book.com', 'Land-book, 랜딩 페이지 갤러리'], ['https://toss.tech', '토스 기술 블로그'], ['https://www.typo-graphicposters.com', 'typo/graphic posters'], ['https://www.framer.com', 'Framer'],
 ];
+const OLD = new Set('#2f6bff #ff5a36 #e0245e #111111 #7a4b2a #0f9fb0 #ff9f1a #f58ab8 #4a4fd6 #8a8f98 #13a05f #ffd60a #c9c5bb'.split(' '));
 function read(all) {
-  if (all.cfg) cfg = { ...defaults(), ...all.cfg };
+  if (all.cfg) {
+    cfg = { ...defaults(), ...all.cfg };
+    // 직접 고르지 않은 예전 기본색은 새 기본색으로 보여줍니다
+    const now = Object.fromEntries(defaults().cats.map(c => [c.id, c.color]));
+    cfg.cats = cfg.cats.map(c => now[c.id] && OLD.has(c.color) ? { ...c, color: now[c.id] } : c);
+  }
   items = new Map(); thumbs = new Map();
   for (const k in all) if (k.startsWith('i:')) items.set(k.slice(2), all[k]); else if (k.startsWith('t:')) thumbs.set(k.slice(2), all[k]);
 }
@@ -33,7 +40,6 @@ const setThumb = (id, data) => { thumbs.set(id, data); return put({ ['t:' + id]:
 
 /* ---------- 그리기 ---------- */
 const catOf = i => cfg.cats.find(c => c.id === i.cat) || cfg.cats.find(c => c.id === NONE);
-const on = c => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 > 140 ? '#141412' : '#fff'; };
 const cards = new Map(), KIND = { link: '링크', image: '이미지', video: '영상' };
 // 휴대폰에서 홈 화면 앱이나 다른 브라우저로 볼 때, 레퍼런스를 앱 안의 작은 창 대신 크롬 앱으로 엽니다
 const UA = navigator.userAgent, phone = isExt ? '' : /Android/.test(UA) ? 'android' : /iPhone|iPad/.test(UA) ? 'ios' : '';
@@ -49,13 +55,13 @@ function card(i) {
   const c = catOf(i), sig = JSON.stringify([i, c, thumbs.get(i.id)?.slice(-32), cfg.cats.map(c => c.name)]), old = cards.get(i.id);
   if (old?.sig === sig) return old.el;
   const t = thumbs.get(i.id), link = linkTo(i.url);
-  const shot = h('a', { ...link, className: 'shot' + (i.state === 'wait' ? ' wait' : ''), tabIndex: -1, 'aria-hidden': 'true' }, kindOf(i) === 'video' && h('i'), t ? h('img', { src: t, alt: '', loading: 'lazy' }) : h('b', {}, host(i.url).split('.').slice(0, -1).join('.') || host(i.url)));
-  shot.style.setProperty('--c', c.color); shot.style.setProperty('--on', on(c.color));
+  const shot = h('a', { ...link, className: 'shot' + (i.state === 'wait' ? ' wait' : ''), tabIndex: -1, 'aria-hidden': 'true' }, kindOf(i) === 'video' && h('span', { className: 'play' }, icon('play')), t ? h('img', { src: t, alt: '', loading: 'lazy' }) : h('b', {}, host(i.url).split('.').slice(0, -1).join('.') || host(i.url)));
+  shot.style.setProperty('--c', c.color);
   const sel = h('select', { 'aria-label': `${i.title} 카테고리` }, ...cfg.cats.map(x => h('option', { value: x.id }, x.name)));
   sel.value = c.id;
   sel.onchange = () => move(i, sel.value);
-  const el = h('article', {}, shot, h('h3', {}, h('a', link, i.title)), i.memo && h('p', { className: 'memo' }, i.memo),
-    h('div', { className: 'meta' }, sel, h('button', { onclick: () => edit(i.id), 'aria-label': `${i.title} 편집` }, '편집')));
+  const el = h('article', {}, shot, h('div', { className: 'txt' }, h('h3', {}, h('a', link, i.title)), h('p', { className: 'site' }, host(i.url)), i.memo && h('p', { className: 'memo' }, i.memo)),
+    h('div', { className: 'meta' }, sel, h('button', { className: 'ghost', title: '편집', onclick: () => edit(i.id), 'aria-label': `${i.title} 편집` }, icon('edit'))));
   cards.set(i.id, { sig, el });
   return el;
 }
@@ -67,7 +73,7 @@ function paint() {
   if (cat !== 'all' && !cfg.cats.some(c => c.id === cat)) cat = 'all';
   const tab = (id, name, n, color) => { const b = h('button', { 'aria-current': String(cat === id), onclick: () => { cat = id; paint(); } }, color && h('i'), name, h('span', {}, String(n))); if (color) b.style.setProperty('--c', color); b.dataset.id = id; return b; };
   const focus = document.activeElement?.dataset?.id, x = $('cats').scrollLeft;
-  $('cats').replaceChildren(tab('all', '전체', all.length), ...cfg.cats.filter(c => count[c.id] || c.id === cat || c.own).map(c => tab(c.id, c.name, count[c.id] || 0, c.color)));
+  $('cats').replaceChildren(tab('all', '전체', all.length, 'var(--primary-dark)'), ...cfg.cats.filter(c => count[c.id] || c.id === cat || c.own).map(c => tab(c.id, c.name, count[c.id] || 0, c.color)));
   $('cats').scrollLeft = x;
   if (focus) [...$('cats').children].find(b => b.dataset.id === focus)?.focus();
 
@@ -80,7 +86,7 @@ function paint() {
   if (kf) [...$('kinds').children].find(b => b.dataset.kind === kf)?.focus();
   const list = here.filter(i => (kind === 'all' || kindOf(i) === kind) && (!q || [i.title, i.memo, i.url, i.desc, catOf(i).name].join(' ').toLowerCase().includes(q)));
   list.sort({ new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added, name: (a, b) => a.title.localeCompare(b.title, 'ko'), site: (a, b) => host(a.url).localeCompare(host(b.url)) }[by]);
-  $('now').textContent = `${cat === 'all' ? '전체' : cfg.cats.find(c => c.id === cat).name} ${list.length}`;
+  $('now').replaceChildren(cat === 'all' ? '전체' : cfg.cats.find(c => c.id === cat).name, h('span', {}, String(list.length)));
   const els = list.map(card), g = $('grid');
   if (els.length !== g.children.length || els.some((e, n) => g.children[n] !== e)) g.replaceChildren(...els);
 
@@ -88,11 +94,11 @@ function paint() {
   $('shoot').hidden = !isExt || !none || busy > 0 || shooting;
   $('shoot').textContent = `썸네일 없는 ${none}개, 화면을 찍어 채우기`;
   $('progress').hidden = !busy;
-  $('progress').textContent = `썸네일 불러오는 중 ${total - busy} / ${total}`;
+  $('progress').replaceChildren(`썸네일 불러오는 중 ${total - busy} / ${total}`, h('progress', { max: total || 1, value: total - busy, 'aria-hidden': 'true' }));
   const e = $('empty'); e.hidden = list.length > 0;
   if (!list.length) all.length
-    ? e.replaceChildren(h('h3', {}, '찾는 레퍼런스가 없어요'), h('p', {}, q ? '다른 단어로 검색하거나 전체에서 찾아보세요.' : '여기는 비어 있습니다.'), h('button', { onclick() { $('q').value = ''; cat = kind = 'all'; paint(); } }, '전체 보기'))
-    : e.replaceChildren(h('h3', {}, '웨일에 쌓아둔 즐겨찾기부터 꺼내볼까요?'), h('p', {}, '폴더를 고르면 카테고리를 나누고 썸네일을 불러옵니다. 원래 즐겨찾기는 바뀌지 않아요.'), h('button', { onclick: importDlg }, '즐겨찾기 가져오기'));
+    ? e.replaceChildren(h('h3', {}, '찾는 레퍼런스가 없어요'), h('p', {}, q ? '다른 단어로 검색하거나 전체에서 찾아보세요.' : '여기는 비어 있습니다.'), h('button', { className: 'line', onclick() { $('q').value = ''; cat = kind = 'all'; paint(); } }, '전체 보기'))
+    : e.replaceChildren(h('h3', {}, '웨일에 쌓아둔 즐겨찾기부터 꺼내볼까요?'), h('p', {}, '폴더를 고르면 카테고리를 나누고 썸네일을 불러옵니다. 원래 즐겨찾기는 바뀌지 않아요.'), h('button', { className: 'line', onclick: importDlg }, icon('bookmark'), '즐겨찾기 가져오기'));
 }
 let tt;
 function toast(msg, act, fn) {
@@ -150,7 +156,7 @@ async function remove(id) {
 
 /* ---------- 창 ---------- */
 const dlg = $('dlg');
-const open = (title, ...kids) => { dlg.replaceChildren(h('h2', { id: 'dlgT' }, title), ...kids); if (!dlg.open) dlg.showModal(); };
+const open = (title, ...kids) => { dlg.replaceChildren(h('div', { className: 'head' }, h('h2', { id: 'dlgT' }, title), h('button', { type: 'button', className: 'ghost', 'aria-label': '닫기', onclick: close }, icon('x'))), h('div', { className: 'in' }, ...kids)); dlg.scrollTop = 0; if (!dlg.open) dlg.showModal(); };
 const close = () => dlg.close();
 const btn = (t, fn, cls = '') => h('button', { type: 'button', className: cls, onclick: fn }, t);
 const field = (t, el) => h('label', { className: 'f' }, t, el);
@@ -172,7 +178,7 @@ function edit(id) {
   } }, field('제목', title), field('카테고리', sel), field('메모', memo), field('주소', url),
     h('div', { className: 'f' }, '썸네일', prev, h('p', {}, '이미지를 복사해 이 창에 붙여넣거나 파일을 고르세요.'), file),
     mode !== 'demo' && h('div', { className: 'acts' }, btn('대표 이미지 다시 찾기', () => { close(); save({ ...items.get(id), state: 'wait' }); load([id]); }, 'line'), isExt && btn('화면 찍기', () => { close(); shoot([id]); }, 'line')),
-    h('div', { className: 'acts' }, btn('줍줍에서 빼기', () => { close(); remove(id); }, 'red push'), btn('취소', close, 'line'), h('button', {}, '저장')));
+    h('div', { className: 'acts foot' }, btn('줍줍에서 빼기', () => { close(); remove(id); }, 'line push'), btn('취소', close, 'line'), h('button', {}, '저장')));
   open('레퍼런스 편집', form);
 }
 async function shoot(ids) {
@@ -198,16 +204,16 @@ async function importDlg() {
       const list = [...d.querySelectorAll('a[href]')].map(a => ({ url: a.getAttribute('href'), title: a.textContent.trim(), folder: a.closest('dl')?.parentElement?.querySelector(':scope>h3')?.textContent || '', added: +a.getAttribute('add_date') * 1000 || 0 })).filter(x => /^https?:/.test(x.url));
       close(); add(list);
     } });
-    return open('즐겨찾기 가져오기', h('p', {}, '웨일 즐겨찾기 관리자에서 내보낸 HTML 파일을 골라주세요. PC 확장앱에서는 파일 없이 폴더만 고르면 됩니다.'), file, h('div', { className: 'acts' }, btn('닫기', close, 'line')));
+    return open('즐겨찾기 가져오기', h('p', {}, '웨일 즐겨찾기 관리자에서 내보낸 HTML 파일을 골라주세요. PC 확장앱에서는 파일 없이 폴더만 고르면 됩니다.'), file, h('div', { className: 'acts foot' }, btn('닫기', close, 'line')));
   }
   const fs = await folders();
-  if (!fs.length) return open('즐겨찾기 가져오기', h('p', {}, '웨일에 저장된 즐겨찾기가 없습니다.'), btn('닫기', close));
+  if (!fs.length) return open('즐겨찾기 가져오기', h('p', {}, '웨일에 저장된 즐겨찾기가 없습니다.'), h('div', { className: 'acts foot' }, btn('닫기', close, 'line')));
   const boxes = fs.map(f => h('input', { type: 'checkbox', value: f.id, checked: cfg.folders.includes(f.id) }));
   const auto = h('input', { type: 'checkbox', id: 'auto', checked: cfg.auto });
   open('즐겨찾기 가져오기', h('p', {}, '디자인 레퍼런스가 든 폴더만 골라주세요.'),
     h('div', { className: 'list' }, ...fs.map((f, n) => h('label', { className: 'ck' }, boxes[n], f.path, h('span', {}, f.links.length + '개')))),
     h('label', { className: 'ck' }, auto, '이 폴더에 새로 즐겨찾기하면 자동으로 담기'),
-    h('div', { className: 'acts' }, btn('취소', close, 'line'), btn('가져오기', async () => {
+    h('div', { className: 'acts foot' }, btn('취소', close, 'line'), btn('가져오기', async () => {
       cfg.folders = boxes.filter(b => b.checked).map(b => b.value); cfg.auto = auto.checked; await saveCfg(); close();
       if (cfg.folders.length) add(fs.filter(f => cfg.folders.includes(f.id)).flatMap(fromFolder));
     })));
@@ -221,7 +227,7 @@ function password() {
     const { error } = await sb.auth.updateUser({ password: pw.value });
     if (error) { console.error(error); return toast(error.code === 'same_password' ? '지금 쓰는 비밀번호와 같습니다.' : error.code === 'weak_password' ? '더 길거나 복잡한 비밀번호를 써주세요.' : '바꾸지 못했습니다. 로그아웃했다가 다시 로그인한 뒤 시도해 주세요.'); }
     close(); toast('비밀번호를 바꿨습니다.');
-  } }, field('새 비밀번호 (8자 이상)', pw), h('div', { className: 'acts' }, btn('취소', close, 'line'), h('button', {}, '바꾸기'))));
+  } }, field('새 비밀번호 (8자 이상)', pw), h('div', { className: 'acts foot' }, btn('취소', close, 'line'), h('button', {}, '바꾸기'))));
 }
 const account = () => mode === 'cloud' && h('div', { className: 'acts' }, btn('비밀번호 바꾸기', password, 'line'), btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'));
 function manage() {
@@ -236,11 +242,11 @@ function manage() {
     } catch { toast('줍줍 백업 파일이 아닙니다.'); }
   } });
   open('관리', h('p', {}, '카테고리를 지우면 안에 있던 레퍼런스는 미분류로 옮겨집니다.'), list,
-    btn('카테고리 추가', () => { const r = row({ id: crypto.randomUUID(), name: '새 카테고리', color: '#2f6bff', own: true }); list.prepend(r); r.querySelectorAll('input')[1].select(); }, 'line'),
+    btn('카테고리 추가', () => { const r = row({ id: crypto.randomUUID(), name: '새 카테고리', color: '#2b7fff', own: true }); list.prepend(r); r.querySelectorAll('input')[1].select(); }, 'line'),
     mode !== 'demo' && h('div', { className: 'acts' }, btn('백업 파일 저장', async () => { toast('백업 파일을 만드는 중입니다.'); const data = await store.all(), ks = Object.keys(data).filter(k => k.startsWith('t:')); for (let n = 0; n < ks.length; n += 6) await Promise.all(ks.slice(n, n + 6).map(async k => { data[k] = await toData(data[k]).catch(() => ''); })); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'reference-drawer', data })], { type: 'application/json' })), download: '줍줍-백업.json' }); a.click(); }, 'line'), btn('백업 불러오기', () => file.click(), 'line'), file),
     phone && h('label', { className: 'ck' }, h('input', { type: 'checkbox', id: 'chrome', checked: inChrome, onchange: e => { inChrome = e.target.checked; try { localStorage.jupChrome = inChrome ? '1' : '0'; } catch {} cards.clear(); draw(); } }), '이 휴대폰에서 링크를 크롬 앱으로 열기'),
     account(),
-    h('div', { className: 'acts' }, btn('취소', close, 'line'), btn('저장', async () => {
+    h('div', { className: 'acts foot' }, btn('취소', close, 'line'), btn('저장', async () => {
       cfg.cats = [...list.children].map(r => r.get()); await saveCfg();
       const lost = [...items.values()].filter(i => !cfg.cats.some(c => c.id === i.cat)).map(i => ({ ...i, cat: NONE }));
       close(); lost.length ? save(...lost) : draw();
@@ -285,7 +291,7 @@ if (location.search) history.replaceState(null, '', location.pathname);
 async function start() {
   $('login').hidden = true; notice('레퍼런스를 불러오는 중입니다.');
   try { read(await store.all()); } catch (e) { console.error(e); return notice(/refs|settings|schema cache/.test(e.message || '') ? '데이터베이스 준비가 아직 안 됐습니다. 설치 안내의 schema.sql을 Supabase에서 실행해 주세요.' : '레퍼런스를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요. 오래 쓰지 않았다면 Supabase에서 프로젝트가 일시정지됐는지도 확인해 주세요.'); }
-  $('notice').hidden = true; $('ways').inert = $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = false; $('app').hidden = false;
+  $('notice').hidden = true; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = false; $('app').hidden = false;
   if (mode === 'demo') { $('demo').hidden = false; if (!items.size && !cfg.removed.length) await add(SAMPLE.map(([url, title]) => ({ url, title })), { quiet: true }); for (const i of items.values()) { const s = SAMPLE.find(s => same(s[0]) === same(i.url)); if (s?.[2] && !i.memo) i.memo = s[2]; } }
   paint();
   // 팝업에서 담은 항목을 열려 있는 갤러리에 바로 반영
@@ -326,11 +332,18 @@ async function offerUpload() {
     pending--; b.disabled = false; read(await store.all()); draw(); offerUpload();
   };
 }
-const notice = t => { $('notice').textContent = t; $('notice').hidden = false; $('ways').inert = $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; };
+const notice = t => { $('notice').textContent = t; $('notice').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; };
 // 초대 링크(#invite-코드)로 들어오면 가입 화면에 코드를 채워둡니다
 let joining = false;
+const say = (t, tone = '') => { $('loginMsg').textContent = t; $('loginMsg').className = 'alert ' + tone; };
+// 로그인 화면 옆의 예시 카드
+const showcase = () => $('show').replaceChildren(...SAMPLE.slice(0, 1).concat([SAMPLE[3], SAMPLE[5], SAMPLE[7]]).map(([url, title]) => {
+  const i = newItem(url, { title }), c = cfg.cats.find(c => c.id === classify(i, cfg)), shot = h('div', { className: 'shot' }, h('b', {}, host(url).split('.')[0]));
+  shot.style.setProperty('--c', c.color);
+  return h('article', {}, shot, h('div', { className: 'txt' }, h('h3', {}, title), h('span', { className: 'tag' }, c.name)));
+}));
 function swap(on, code = '') {
-  joining = on; $('loginMsg').textContent = '';
+  joining = on; say('');
   $('loginT').textContent = on ? '줍줍 시작하기' : '로그인하고 줍줍 열기';
   $('loginBtn').textContent = on ? '가입하기' : '로그인'; $('swap').textContent = on ? '이미 계정이 있어요. 로그인하기' : '초대받으셨나요? 가입하기';
   $('codeBox').hidden = !on; $('code').required = on; if (code) $('code').value = code;
@@ -339,9 +352,9 @@ function swap(on, code = '') {
 $('swap').onclick = () => swap(!joining);
 const JOIN = { code: '초대 코드를 확인해 주세요. 맞는데도 안 되면 초대한 사람에게 새 링크를 받아주세요.', exists: '이미 가입한 이메일입니다. 로그인해 주세요.', password: '비밀번호는 8자 이상, 너무 길지 않게 정해 주세요.', email: '이메일 주소를 확인해 주세요.' };
 $('loginForm').onsubmit = async e => {
-  e.preventDefault(); $('loginBtn').disabled = true; $('loginMsg').textContent = joining ? '계정을 만드는 중입니다.' : '로그인하는 중입니다.';
+  e.preventDefault(); $('loginBtn').disabled = true; say(joining ? '계정을 만드는 중입니다.' : '로그인하는 중입니다.');
   try { joining ? await join($('email').value.trim(), $('pw').value, $('code').value.trim()) : await signIn($('email').value.trim(), $('pw').value); user = true; $('pw').value = ''; await start(); }
-  catch (e) { console.error(e); $('loginMsg').textContent = joining && !e.status ? JOIN[e.why] || '가입하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' : e.code === 'invalid_credentials' || e.status === 400 ? '이메일이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 인터넷 연결을 확인해 주세요.'; }
+  catch (e) { console.error(e); say(joining && !e.status ? JOIN[e.why] || '가입하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' : e.code === 'invalid_credentials' || e.status === 400 ? '이메일이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 인터넷 연결을 확인해 주세요.', 'danger'); }
   $('loginBtn').disabled = false;
 };
 
@@ -349,5 +362,5 @@ const invite = /^#invite-([\w-]+)$/.exec(location.hash)?.[1];
 if (invite) history.replaceState(null, '', location.pathname);
 let user = await boot();
 if (mode === 'setup') notice(setupError ? 'config.json에 비밀 키(secret 또는 service_role)가 들어 있습니다. 바로 폐기하고 공개용 키로 바꿔주세요.' : '아직 준비 중입니다. 저장소를 연결하면 여기서 로그인할 수 있어요.');
-else if (mode === 'cloud' && !user) { if (invite) swap(true, invite); $('login').hidden = false; $('ways').inert = $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; }
+else if (mode === 'cloud' && !user) { if (invite) swap(true, invite); showcase(); $('login').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; }
 else await start();
