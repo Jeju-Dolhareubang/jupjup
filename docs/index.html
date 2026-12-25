@@ -8,7 +8,7 @@
 <title>줍줍</title>
 <meta name="claude:search" content="디자인 레퍼런스 링크를 썸네일 카드로 모아 보는 북마크 갤러리입니다. 링크를 붙여넣으면 카테고리가 자동으로 정해지고, 검색·정렬·메모·카테고리 수정이 가능합니다. 왼쪽 카테고리 메뉴와 카드 그리드로 되어 있습니다. 북마크 매니저, 무드보드, reference library.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ff5c00">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icons/48.png">
 <link rel="apple-touch-icon" href="icons/192.png">
 <link rel="manifest" href="app.webmanifest">
@@ -17,14 +17,10 @@
 <body>
 <header class="gnb">
   <h1 class="logo"><img src="icons/192.png" alt="">줍줍</h1>
-  <form id="add" role="search">
-    <label class="omni"><span class="sr">링크 담기 또는 검색</span><input id="link" type="search" autocomplete="off" autocapitalize="off" enterkeyhint="go" spellcheck="false" placeholder="링크 담기 또는 검색"></label>
-    <button type="button" id="clip" class="ghost" title="클립보드에서 붙여넣기" aria-label="클립보드에서 붙여넣기" hidden><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#clip"/></svg></button>
-    <button id="go">담기</button>
-  </form>
   <button id="importBtn" class="line" aria-label="즐겨찾기 가져오기"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#bookmark"/></svg><span class="wide">즐겨찾기 가져오기</span></button>
   <button id="moreBtn" class="line" aria-label="관리"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#gear"/></svg><span class="wide">관리</span></button>
 </header>
+<p id="demo" class="alert primary" hidden>미리보기입니다. 아래 14개는 예시 링크이고, 실제 썸네일과 웨일 즐겨찾기 연동은 확장앱으로 설치하면 동작합니다.</p>
 <section id="login" hidden>
   <form id="loginForm">
     <h2 id="loginT">로그인하고 줍줍 열기</h2>
@@ -39,13 +35,18 @@
   <div class="show" id="show" aria-hidden="true"></div>
 </section>
 <p id="notice" class="alert" hidden></p>
-<div id="app" hidden>
-<p id="demo" class="alert primary" hidden>미리보기입니다. 아래 14개는 예시 링크이고, 실제 썸네일과 웨일 즐겨찾기 연동은 확장앱으로 설치하면 동작합니다.</p>
-<div class="body">
+<div class="body" id="app" hidden>
   <nav id="cats" aria-label="카테고리"></nav>
   <main>
+    <form id="add">
+      <label class="field"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#link"/></svg><span class="sr">레퍼런스 링크</span><input id="link" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false" placeholder="링크를 붙여넣으세요"></label>
+      <button type="button" id="clip" class="line xl" hidden><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#clip"/></svg>붙여넣기</button>
+      <button class="xl">담기</button>
+    </form>
+    <p class="hint">여러 개를 한 번에 붙여넣거나 끌어다 놓아도 돼요. 카테고리는 자동으로 정해집니다.</p>
     <div class="bar">
       <h2 id="now"></h2>
+      <label class="field sm"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#search"/></svg><span class="sr">검색</span><input id="q" type="search" placeholder="제목, 메모, 주소 검색"></label>
       <label class="sr" for="sort">정렬</label>
       <select id="sort" class="sm"><option value="new">최근 담은 순</option><option value="old">오래된 순</option><option value="name">이름순</option><option value="site">사이트순</option></select>
     </div>
@@ -56,7 +57,6 @@
     <div id="grid"></div>
     <section id="empty" hidden></section>
   </main>
-</div>
 </div>
 <dialog id="dlg" aria-labelledby="dlgT"></dialog>
 <div id="toast" role="status" hidden></div>
