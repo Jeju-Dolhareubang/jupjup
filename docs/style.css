@@ -31,7 +31,7 @@ input:not([type=checkbox],[type=radio]):hover,textarea:hover,.field:hover{border
 input:not([type=checkbox],[type=radio],[type=file],[type=color]):focus,textarea:focus,.field:focus-within{outline:0;border-color:var(--border-focus);box-shadow:0 0 0 2px var(--border-focus-ring)}
 .field{display:flex;align-items:center;gap:var(--spacing-8);cursor:text}
 .field .i{width:20px;height:20px}
-.field input:is(#link,#q){flex:1;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.field #q{flex:1;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 .field.sm,select.sm{height:36px}.field.sm{padding:0 var(--spacing-12)}.field.sm .i{width:16px;height:16px}
 select{appearance:none;padding-right:40px;background-image:var(--caret);background-repeat:no-repeat;background-position:right var(--spacing-16) center;background-size:16px;text-overflow:ellipsis;cursor:pointer}
 select:hover{border-color:var(--border-strong)}
@@ -52,7 +52,7 @@ input[type=checkbox]:checked{border-color:var(--primary-dark);background:var(--c
 .alert{display:flex;padding:var(--spacing-16);border:var(--border-width-sm) solid var(--color-neutral-200);border-radius:var(--radius-lg);background:var(--bg-secondary);color:var(--text-secondary);font-weight:var(--font-weight-normal)}
 .alert.primary{background:var(--bg-primary-weak);border-color:var(--color-blue-200);color:var(--color-blue-900)}
 .alert.danger{background:var(--bg-danger-weak);border-color:var(--color-red-200);color:var(--color-red-800)}
-#demo,#notice{margin:var(--spacing-24) var(--spacing-40) 0}#demo{margin-bottom:var(--spacing-24)}#demo~.body nav{border-top:var(--border-width-sm) solid var(--border-tertiary)}#demo[hidden]~.body nav{border-top:0}#notice{max-width:560px}
+#demo,#notice{margin:var(--spacing-24) var(--spacing-40) 0}#demo{margin-bottom:var(--spacing-24)}#notice{max-width:560px}
 
 /* LNB */
 .body{display:grid;grid-template-columns:var(--lnb) minmax(0,1fr);align-items:start}
@@ -66,12 +66,18 @@ nav i{width:8px;height:8px;margin:0 var(--spacing-4);border-radius:var(--radius-
 nav span{margin-left:auto;font:var(--font-weight-medium) 12px/16px var(--font-family-sans);font-variant-numeric:tabular-nums}
 
 main{padding:var(--spacing-32) var(--spacing-40) 80px;max-width:1520px}
-/* 담기 */
-#add{display:flex;gap:var(--spacing-8)}
-#add .field{height:48px}
-.hint{margin-top:var(--spacing-8);font:var(--font-weight-normal) 12px/16px var(--font-family-sans);letter-spacing:0;color:var(--text-tertiary)}
-.drop #add .field{border-color:var(--border-focus);box-shadow:0 0 0 2px var(--border-focus-ring);background:var(--bg-primary-weak)}
-.bar{display:flex;flex-wrap:wrap;gap:var(--spacing-8);align-items:center;margin:var(--spacing-40) 0 var(--spacing-16)}
+/* 담기: 파란 띠 */
+.hero{padding:var(--spacing-40) var(--spacing-40) var(--spacing-32);background:var(--bg-primary-strong);color:var(--color-white);transition:background-color .12s}
+#add{display:flex;align-items:center;gap:var(--spacing-8);padding-bottom:var(--spacing-12);border-bottom:var(--border-width-md) solid currentColor}
+.big{flex:1}
+.big #link{height:64px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;caret-color:currentColor;font:var(--font-weight-semibold) 48px/56px var(--font-family-sans);letter-spacing:var(--letter-spacing-tight)}
+.big #link::placeholder{color:inherit;opacity:.72}
+#add:focus-within{box-shadow:0 var(--border-width-md) 0 currentColor}
+.hero button:focus-visible{outline-color:var(--color-white)}
+.hero .line{background:none;border-color:currentColor;color:inherit}.hero .line:hover{background:var(--primary-blue-hover);border-color:currentColor}
+.hint{margin-top:var(--spacing-12);font-weight:var(--font-weight-normal)}
+.drop .hero{background:var(--primary-blue-hover)}
+.bar{display:flex;flex-wrap:wrap;gap:var(--spacing-8);align-items:center;margin-bottom:var(--spacing-16)}
 h2{font:var(--font-weight-semibold) 24px/28px var(--font-family-sans);letter-spacing:var(--letter-spacing-tight)}
 #now{margin-right:auto}#now span{margin-left:var(--spacing-8);color:var(--text-tertiary);font-weight:var(--font-weight-medium)}
 .bar .field{width:240px}#sort{width:auto}
@@ -153,12 +159,13 @@ input[type=color]{width:36px;height:36px;padding:var(--spacing-4);flex:none;bord
   nav::before,nav i{display:none}
   nav button{width:auto;flex:none;gap:var(--spacing-4);height:44px;padding:0 var(--spacing-12);color:var(--text-tertiary);font-weight:var(--font-weight-medium);opacity:1}
   nav button[aria-current=true]{background:none;color:var(--text-primary);box-shadow:inset 0 -2px var(--border-strong)}
+  .hero{padding:var(--spacing-24) var(--spacing-16)}.big #link{height:48px;font-size:28px;line-height:36px}
   main{padding:var(--spacing-24) var(--spacing-16) 80px}
-  .bar{margin-top:var(--spacing-32)}#now{flex-basis:100%}.bar .field{width:auto;flex:1}
+  #now{flex-basis:100%}.bar .field{width:auto;flex:1}
 }
 @media(max-width:560px){
   .wide{display:none}.gnb button{padding:0;width:44px}
-  #add{flex-wrap:wrap}#add .field{flex-basis:100%}#add button{flex:1}
+  #add{flex-wrap:wrap;border:0;padding:0;gap:var(--spacing-12) var(--spacing-8)}#add:focus-within{box-shadow:none}.big{flex-basis:100%;border-bottom:var(--border-width-md) solid currentColor}.big:focus-within{box-shadow:0 var(--border-width-md) 0 currentColor}#add button{flex:1}
   #kinds{display:flex}#kinds button{flex:1;padding-inline:var(--spacing-4)}
   #grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--spacing-12)}
   .txt{padding:var(--spacing-12) var(--spacing-12) 0}.txt h3{font-size:14px;line-height:20px}.shot{padding:var(--spacing-12)}.shot b{font-size:16px;line-height:20px}.shot::before{left:var(--spacing-12);top:var(--spacing-12)}
@@ -168,7 +175,8 @@ input[type=color]{width:36px;height:36px;padding:var(--spacing-4);flex:none;bord
 /* 손가락으로 누르는 기기: 44px, 입력 글자는 16px(아이폰 자동 확대 방지) */
 @media(pointer:coarse){
   button:not(.xl,#kinds *),.field.sm,select.sm,.meta select{height:44px}.meta button,.gnb button,.head button{width:44px}#kinds button{height:36px}
-  input:not([type=checkbox],[type=radio],[type=file],[type=color]),textarea,.f select,.field input:is(#link,#q){font-size:16px}
+  input:not([type=checkbox],[type=radio],[type=file],[type=color]),textarea,.f select{font-size:16px}
+  @media(min-width:821px){.big #link{font-size:48px}}
  
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

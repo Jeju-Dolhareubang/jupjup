@@ -35,15 +35,18 @@
   <div class="show" id="show" aria-hidden="true"></div>
 </section>
 <p id="notice" class="alert" hidden></p>
-<div class="body" id="app" hidden>
+<div id="app" hidden>
+<section class="hero" aria-label="링크 담기">
+  <form id="add">
+    <label class="big"><span class="sr">레퍼런스 링크</span><input id="link" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false" placeholder="링크를 붙여넣으세요"></label>
+    <button type="button" id="clip" class="line xl" hidden><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#clip"/></svg>붙여넣기</button>
+    <button class="xl">담기</button>
+  </form>
+  <p class="hint">여러 개를 한 번에 붙여넣거나 끌어다 놓아도 돼요. 카테고리는 자동으로 정해집니다.</p>
+</section>
+<div class="body">
   <nav id="cats" aria-label="카테고리"></nav>
   <main>
-    <form id="add">
-      <label class="field"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#link"/></svg><span class="sr">레퍼런스 링크</span><input id="link" autocomplete="off" autocapitalize="off" enterkeyhint="done" spellcheck="false" placeholder="링크를 붙여넣으세요"></label>
-      <button type="button" id="clip" class="line xl" hidden><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#clip"/></svg>붙여넣기</button>
-      <button class="xl">담기</button>
-    </form>
-    <p class="hint">여러 개를 한 번에 붙여넣거나 끌어다 놓아도 돼요. 카테고리는 자동으로 정해집니다.</p>
     <div class="bar">
       <h2 id="now"></h2>
       <label class="field sm"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#search"/></svg><span class="sr">검색</span><input id="q" type="search" placeholder="제목, 메모, 주소 검색"></label>
@@ -57,6 +60,7 @@
     <div id="grid"></div>
     <section id="empty" hidden></section>
   </main>
+</div>
 </div>
 <dialog id="dlg" aria-labelledby="dlgT"></dialog>
 <div id="toast" role="status" hidden></div>
