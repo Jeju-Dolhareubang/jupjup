@@ -43,7 +43,7 @@ input[type=checkbox]:hover{border-color:var(--border-primary)}
 input[type=checkbox]:checked{border-color:var(--primary-dark);background:var(--check) center/12px no-repeat var(--primary-dark)}
 
 /* GNB */
-.gnb{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:var(--spacing-8);height:var(--gnb);padding:0 var(--spacing-40);background:var(--bg-surface);border-bottom:var(--border-width-sm) solid var(--border-tertiary)}
+.gnb{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:var(--spacing-8);height:var(--gnb);padding:0 var(--spacing-40);background:var(--bg-primary-strong);color:var(--color-white)}
 .logo{display:flex;align-items:center;gap:var(--spacing-8);margin-right:auto;font:var(--font-weight-semibold) 20px/26px var(--font-family-sans);letter-spacing:var(--letter-spacing-tight)}
 .logo img{width:28px;height:28px;border-radius:var(--radius-lg);display:block}
 .gnb button:disabled{display:none}
@@ -67,16 +67,16 @@ nav span{margin-left:auto;font:var(--font-weight-medium) 12px/16px var(--font-fa
 
 main{padding:var(--spacing-32) var(--spacing-40) 80px;max-width:1520px}
 /* 담기: 파란 띠 */
-.hero{padding:var(--spacing-40) var(--spacing-40) var(--spacing-32);background:var(--bg-primary-strong);color:var(--color-white);transition:background-color .12s}
+.hero{padding:var(--spacing-24) var(--spacing-40) var(--spacing-32);background:var(--bg-primary-strong);color:var(--color-white);transition:background-color .12s}
 #add{display:flex;align-items:center;gap:var(--spacing-8);padding-bottom:var(--spacing-12);border-bottom:var(--border-width-md) solid currentColor}
 .big{flex:1}
 .big #link{height:64px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;caret-color:currentColor;font:var(--font-weight-semibold) 48px/56px var(--font-family-sans);letter-spacing:var(--letter-spacing-tight)}
 .big #link::placeholder{color:inherit;opacity:.72}
 #add:focus-within{box-shadow:0 var(--border-width-md) 0 currentColor}
-.hero button:focus-visible{outline-color:var(--color-white)}
-.hero .line{background:none;border-color:currentColor;color:inherit}.hero .line:hover{background:var(--primary-blue-hover);border-color:currentColor}
+.hero button:focus-visible,.gnb button:focus-visible{outline-color:var(--color-white)}
+.hero .line,.gnb .line{background:none;border-color:currentColor;color:inherit}.hero .line:hover,.gnb .line:hover{background:var(--primary-blue-hover);border-color:currentColor}
 .hint{margin-top:var(--spacing-12);font-weight:var(--font-weight-normal)}
-.drop .hero{background:var(--primary-blue-hover)}
+.drop .hero,.drop .gnb{background:var(--primary-blue-hover)}
 .bar{display:flex;flex-wrap:wrap;gap:var(--spacing-8);align-items:center;margin-bottom:var(--spacing-16)}
 h2{font:var(--font-weight-semibold) 24px/28px var(--font-family-sans);letter-spacing:var(--letter-spacing-tight)}
 #now{margin-right:auto}#now span{margin-left:var(--spacing-8);color:var(--text-tertiary);font-weight:var(--font-weight-medium)}
@@ -159,7 +159,7 @@ input[type=color]{width:36px;height:36px;padding:var(--spacing-4);flex:none;bord
   nav::before,nav i{display:none}
   nav button{width:auto;flex:none;gap:var(--spacing-4);height:44px;padding:0 var(--spacing-12);color:var(--text-tertiary);font-weight:var(--font-weight-medium);opacity:1}
   nav button[aria-current=true]{background:none;color:var(--text-primary);box-shadow:inset 0 -2px var(--border-strong)}
-  .hero{padding:var(--spacing-24) var(--spacing-16)}.big #link{height:48px;font-size:28px;line-height:36px}
+  .hero{padding:var(--spacing-8) var(--spacing-16) var(--spacing-24)}.big #link{height:48px;font-size:28px;line-height:36px}
   main{padding:var(--spacing-24) var(--spacing-16) 80px}
   #now{flex-basis:100%}.bar .field{width:auto;flex:1}
 }

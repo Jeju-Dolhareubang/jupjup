@@ -8,7 +8,7 @@
 <title>줍줍</title>
 <meta name="claude:search" content="디자인 레퍼런스 링크를 썸네일 카드로 모아 보는 북마크 갤러리입니다. 링크를 붙여넣으면 카테고리가 자동으로 정해지고, 검색·정렬·메모·카테고리 수정이 가능합니다. 왼쪽 카테고리 메뉴와 카드 그리드로 되어 있습니다. 북마크 매니저, 무드보드, reference library.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#155dfc">
 <link rel="icon" href="icons/48.png">
 <link rel="apple-touch-icon" href="icons/192.png">
 <link rel="manifest" href="app.webmanifest">
@@ -20,7 +20,6 @@
   <button id="importBtn" class="line" aria-label="즐겨찾기 가져오기"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#bookmark"/></svg><span class="wide">즐겨찾기 가져오기</span></button>
   <button id="moreBtn" class="line" aria-label="관리"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#gear"/></svg><span class="wide">관리</span></button>
 </header>
-<p id="demo" class="alert primary" hidden>미리보기입니다. 아래 14개는 예시 링크이고, 실제 썸네일과 웨일 즐겨찾기 연동은 확장앱으로 설치하면 동작합니다.</p>
 <section id="login" hidden>
   <form id="loginForm">
     <h2 id="loginT">로그인하고 줍줍 열기</h2>
@@ -44,6 +43,7 @@
   </form>
   <p class="hint">여러 개를 한 번에 붙여넣거나 끌어다 놓아도 돼요. 카테고리는 자동으로 정해집니다.</p>
 </section>
+<p id="demo" class="alert primary" hidden>미리보기입니다. 아래 14개는 예시 링크이고, 실제 썸네일과 웨일 즐겨찾기 연동은 확장앱으로 설치하면 동작합니다.</p>
 <div class="body">
   <nav id="cats" aria-label="카테고리"></nav>
   <main>
