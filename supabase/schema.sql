@@ -30,12 +30,3 @@ drop policy if exists "drawer thumbs" on storage.objects;
 create policy "drawer thumbs" on storage.objects for all to authenticated
   using (bucket_id = 'thumbs' and (storage.foldername(name))[1] = (select auth.uid())::text)
   with check (bucket_id = 'thumbs' and (storage.foldername(name))[1] = (select auth.uid())::text);
-
--- 이미지와 영상 원본 저장소 (비공개, 파일당 50MB까지)
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('media', 'media', false, 52428800, array['image/webp','image/png','image/jpeg','image/gif','image/avif','video/mp4','video/webm','video/quicktime'])
-on conflict (id) do nothing;
-drop policy if exists "jupjup media" on storage.objects;
-create policy "jupjup media" on storage.objects for all to authenticated
-  using (bucket_id = 'media' and (storage.foldername(name))[1] = (select auth.uid())::text)
-  with check (bucket_id = 'media' and (storage.foldername(name))[1] = (select auth.uid())::text);
