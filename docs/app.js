@@ -230,6 +230,29 @@ function password() {
   } }, field('새 비밀번호 (8자 이상)', pw), h('div', { className: 'acts foot' }, btn('취소', close, 'line'), h('button', {}, '바꾸기'))));
 }
 const account = () => mode === 'cloud' && h('div', { className: 'acts' }, btn('비밀번호 바꾸기', password, 'line'), btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'));
+// 초기화: 담은 것만 비우고 카테고리는 남깁니다. 되돌릴 수 없어 한 번 더 확인합니다.
+function reset() {
+  const all = [...items.values()], marks = all.filter(i => i.folder != null), some = marks.length > 0 && marks.length < all.length;
+  const pick = (v, t, on) => h('label', { className: 'ck' }, h('input', { type: 'radio', name: 'what', value: v, checked: on }), t);
+  const form = h('form', { async onsubmit(e) {
+    e.preventDefault(); const go = form.querySelector('.red'); if (go.disabled) return;
+    const list = some && new FormData(form).get('what') === 'marks' ? marks : all, ids = list.map(i => i.id);
+    go.disabled = true; pending++; let done = 0;
+    try {
+      // 자동 담기를 먼저 꺼야 비운 즐겨찾기가 다시 들어오지 않습니다
+      cfg.folders = []; cfg.removed = list === all ? [] : cfg.removed; await store.set({ cfg });
+      for (; done < ids.length; done += 50) {
+        const part = ids.slice(done, done + 50); go.textContent = `지우는 중 ${done} / ${ids.length}`;
+        await store.remove(part.flatMap(id => ['i:' + id, 't:' + id])); part.forEach(id => { items.delete(id); thumbs.delete(id); cards.delete(id); });
+      }
+      cat = kind = 'all'; $('q').value = ''; toast(`${ids.length}개를 비웠습니다.`);
+    } catch (e) { console.error(e); toast('비우다가 멈췄습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
+    pending--; close(); draw();
+  } }, h('p', {}, '지우면 되돌릴 수 없어요. 남겨두고 싶으면 먼저 관리에서 백업 파일을 저장하세요. 카테고리와 웨일의 원래 즐겨찾기는 그대로이고, 즐겨찾기 자동 담기는 꺼집니다.'),
+    some && h('div', { className: 'list' }, pick('marks', `즐겨찾기에서 가져온 ${marks.length}개만`, true), pick('all', `담은 것 전부 ${all.length}개`, false)),
+    h('div', { className: 'acts foot' }, btn('취소', manage, 'line'), h('button', { className: 'red' }, some ? '지우기' : `${all.length}개 모두 지우기`)));
+  open('줍줍 초기화', form);
+}
 function manage() {
   const row = c => { const color = h('input', { type: 'color', value: c.color, 'aria-label': '색' }), name = h('input', { value: c.name, 'aria-label': '카테고리 이름' }), r = h('div', { className: 'row' }, color, name, c.id === NONE ? null : btn('삭제', () => r.remove(), 'line')); r.get = () => ({ ...c, name: name.value.trim() || c.name, color: color.value }); return r; };
   const list = h('div', { className: 'list' }, ...cfg.cats.map(row));
@@ -243,7 +266,7 @@ function manage() {
   } });
   open('관리', h('p', {}, '카테고리를 지우면 안에 있던 레퍼런스는 미분류로 옮겨집니다.'), list,
     btn('카테고리 추가', () => { const r = row({ id: crypto.randomUUID(), name: '새 카테고리', color: '#2b7fff', own: true }); list.prepend(r); r.querySelectorAll('input')[1].select(); }, 'line'),
-    mode !== 'demo' && h('div', { className: 'acts' }, btn('백업 파일 저장', async () => { toast('백업 파일을 만드는 중입니다.'); const data = await store.all(), ks = Object.keys(data).filter(k => k.startsWith('t:')); for (let n = 0; n < ks.length; n += 6) await Promise.all(ks.slice(n, n + 6).map(async k => { data[k] = await toData(data[k]).catch(() => ''); })); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'reference-drawer', data })], { type: 'application/json' })), download: '줍줍-백업.json' }); a.click(); }, 'line'), btn('백업 불러오기', () => file.click(), 'line'), file),
+    mode !== 'demo' && h('div', { className: 'acts' }, btn('백업 파일 저장', async () => { toast('백업 파일을 만드는 중입니다.'); const data = await store.all(), ks = Object.keys(data).filter(k => k.startsWith('t:')); for (let n = 0; n < ks.length; n += 6) await Promise.all(ks.slice(n, n + 6).map(async k => { data[k] = await toData(data[k]).catch(() => ''); })); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'reference-drawer', data })], { type: 'application/json' })), download: '줍줍-백업.json' }); a.click(); }, 'line'), btn('백업 불러오기', () => file.click(), 'line'), items.size > 0 && btn('초기화', reset, 'line'), file),
     phone && h('label', { className: 'ck' }, h('input', { type: 'checkbox', id: 'chrome', checked: inChrome, onchange: e => { inChrome = e.target.checked; try { localStorage.jupChrome = inChrome ? '1' : '0'; } catch {} cards.clear(); draw(); } }), '이 휴대폰에서 링크를 크롬 앱으로 열기'),
     account(),
     h('div', { className: 'acts foot' }, btn('취소', close, 'line'), btn('저장', async () => {

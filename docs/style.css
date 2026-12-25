@@ -42,6 +42,10 @@ input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;flex:none;b
 input[type=checkbox]:hover{border-color:var(--border-primary)}
 input[type=checkbox]:checked{border-color:var(--primary-dark);background:var(--check) center/12px no-repeat var(--primary-dark)}
 
+/* Radio */
+.ck input[type=radio]{appearance:none;width:16px;height:16px;margin:0;flex:none;border:var(--border-width-md) solid var(--border-secondary);border-radius:var(--radius-rounded);background:var(--bg-surface);cursor:pointer}
+.ck input[type=radio]:hover{border-color:var(--border-primary)}.ck input[type=radio]:checked{border:5px solid var(--primary-dark)}
+
 /* GNB */
 .gnb{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:var(--spacing-8);height:var(--gnb);padding:0 var(--spacing-40);background:var(--bg-surface);border-bottom:var(--border-width-sm) solid var(--border-tertiary)}
 .logo{display:flex;align-items:center;gap:var(--spacing-8);margin-right:auto;font:var(--font-weight-semibold) 20px/26px var(--font-family-sans);letter-spacing:var(--letter-spacing-tight)}
@@ -132,7 +136,7 @@ dialog::backdrop{background:var(--color-transparent-32)}
 .head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;min-height:58px;padding:var(--spacing-8) var(--spacing-16) var(--spacing-8) var(--spacing-24);background:var(--bg-surface);border-bottom:var(--border-width-sm) solid var(--border-tertiary)}
 .head h2{font-size:20px;line-height:26px}.head button{padding:0}.head .i{width:20px;height:20px}
 .in{padding:var(--spacing-24)}
-.in>p,.f p{margin-bottom:var(--spacing-16);font:var(--font-weight-normal) 14px/20px var(--font-family-sans);color:var(--text-tertiary)}.f p{margin:0}
+.in>p,.in>form>p,.f p{margin-bottom:var(--spacing-16);font:var(--font-weight-normal) 14px/20px var(--font-family-sans);color:var(--text-tertiary)}.f p{margin:0}
 .acts{display:flex;flex-wrap:wrap;gap:var(--spacing-8);margin-top:var(--spacing-16)}.acts .push{margin-right:auto}
 .acts.foot{position:sticky;bottom:0;justify-content:flex-end;margin:var(--spacing-24) calc(var(--spacing-24)*-1) calc(var(--spacing-24)*-1);padding:var(--spacing-12) var(--spacing-24);background:var(--bg-surface);border-top:var(--border-width-sm) solid var(--border-tertiary)}
 .list{max-height:40vh;overflow:auto;margin-bottom:var(--spacing-16);padding:var(--spacing-4) var(--spacing-12);border:var(--border-width-sm) solid var(--border-tertiary);border-radius:var(--radius-lg)}
