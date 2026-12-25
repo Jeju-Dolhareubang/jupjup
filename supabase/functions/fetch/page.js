@@ -1,5 +1,5 @@
 // 썸네일용으로 다른 사이트의 페이지와 이미지를 대신 읽어옵니다.
-// 로그인한 사용자만 쓸 수 있고, 내부망 주소로는 연결하지 않습니다.
+// 초대가 확인된 사용자만 쓸 수 있고, 내부망 주소로는 연결하지 않습니다.
 const v4 = ip => { const p = ip.split('.'); return p.length === 4 && p.every(x => /^\d{1,3}$/.test(x) && +x < 256) ? p.reduce((n, x) => n * 256 + +x, 0) : null; };
 const RANGES = [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]];
 export function blocked(ip) {
@@ -44,9 +44,8 @@ export const make = ({ url, key, isBad = blocked }) => async req => {
   if (req.method !== 'GET') return end(405);
   const auth = req.headers.get('authorization') || '';
   if (!/^Bearer \S+$/.test(auth)) return end(401);
-  const who = await fetch(url + '/auth/v1/user', { headers: { apikey: req.headers.get('apikey') || key, authorization: auth }, signal: AbortSignal.timeout(8000) }).catch(() => null);
-  await who?.body?.cancel();
-  if (!who?.ok) return end(401);
+  const who = await fetch(url + '/rest/v1/rpc/is_member', { headers: { apikey: req.headers.get('apikey') || key, authorization: auth }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (!who?.ok || await who.json().catch(() => false) !== true) return end(401);
   let to; try { to = new URL(new URL(req.url).searchParams.get('url')); } catch { return end(400); }
   try {
     const p = await pull(to.href, isBad);

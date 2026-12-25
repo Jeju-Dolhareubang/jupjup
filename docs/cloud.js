@@ -4,7 +4,7 @@ const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) 
 export const toData = async u => { if (u.startsWith('data:')) return u; const r = await fetch(u); if (!r.ok) throw Error('thumb'); const b = await r.blob(); return new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }); };
 const toBlob = d => { const [head, body] = d.split(','), s = atob(body); return new Blob([Uint8Array.from(s, c => c.charCodeAt(0))], { type: /data:([^;]+)/.exec(head)[1] }); };
 
-export const connect = c => globalThis.supabase.createClient(c.url, c.key, { auth: { detectSessionInUrl: false } });
+export const connect = c => globalThis.supabase.createClient(c.url, c.key, { auth: { detectSessionInUrl: false, flowType: 'pkce' } });
 
 export function cloudStore(sb, uid) {
   const box = sb.storage.from('thumbs'), paths = new Map(), KEY = 'signed:' + uid;

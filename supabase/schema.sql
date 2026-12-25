@@ -1,4 +1,4 @@
--- Supabase > SQL Editor에 전체를 붙여넣고 Run 하세요. 여러 번 실행해도 괜찮습니다.
+-- Supabase > SQL Editor에 전체를 붙여넣고 Run 하세요. 여러 번 실행해도 괜찮습니다. 실행한 뒤에는 invite.sql도 꼭 다시 실행하세요(초대 확인 정책이 거기에 있습니다).
 create table if not exists public.refs (
   id uuid primary key,
   user_id uuid not null default auth.uid() references auth.users on delete cascade,

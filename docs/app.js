@@ -1,4 +1,4 @@
-import { isExt, store, local, mode, boot, signIn, join, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
+import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, capture } from './lib.js';
 import { toData } from './cloud.js';
 import { navTools } from './nav.js';
 
@@ -221,7 +221,11 @@ async function importDlg() {
       const list = [...d.querySelectorAll('a[href]')].map(a => ({ url: a.getAttribute('href'), title: a.textContent.trim(), folder: a.closest('dl')?.parentElement?.querySelector(':scope>h3')?.textContent || '', added: +a.getAttribute('add_date') * 1000 || 0 })).filter(x => /^https?:/.test(x.url));
       close(); add(list);
     } });
-    return open('즐겨찾기 가져오기', h('p', {}, '웨일 즐겨찾기 관리자에서 내보낸 HTML 파일을 골라주세요. PC 확장앱에서는 파일 없이 폴더만 고르면 됩니다.'), file, h('div', { className: 'acts foot' }, btn('닫기', close, 'line')));
+    return open('즐겨찾기 가져오기',
+      !phone && h('section', { className: 'way' }, h('h3', {}, 'PC 웨일 확장앱으로'), h('p', {}, '폴더만 고르면 되고, 새 즐겨찾기도 자동으로 담겨요.'),
+        h('ol', {}, ...['아래 버튼으로 받은 파일의 압축을 풀고, 나온 폴더를 계속 둘 곳으로 옮기세요.', '주소창에 whale://extensions 를 입력하고, 맨 아래의 ‘개발자 모드’를 켜세요.', '‘압축해제 된 확장앱 설치’를 누르고 reference-drawer 폴더를 고르세요.', '확장앱에서 줍줍을 열고 같은 계정으로 로그인하세요.'].map(t => h('li', {}, t))),
+        h('a', { className: 'dl', href: 'jupjup-whale.zip', download: '줍줍-웨일-확장앱.zip' }, '확장앱 내려받기')),
+      h('section', { className: 'way' }, h('h3', {}, '즐겨찾기 파일로'), h('p', {}, '웨일 즐겨찾기 관리자에서 내보낸 HTML 파일을 골라주세요.'), file), h('div', { className: 'acts foot' }, btn('닫기', close, 'line')));
   }
   const fs = await folders();
   if (!fs.length) return open('즐겨찾기 가져오기', h('p', {}, '웨일에 저장된 즐겨찾기가 없습니다.'), h('div', { className: 'acts foot' }, btn('닫기', close, 'line')));
@@ -246,7 +250,7 @@ function password() {
     close(); toast('비밀번호를 바꿨습니다.');
   } }, field('새 비밀번호 (8자 이상)', pw), h('div', { className: 'acts foot' }, btn('취소', close, 'line'), h('button', {}, '바꾸기'))));
 }
-const account = () => mode === 'cloud' && h('div', { className: 'acts' }, btn('비밀번호 바꾸기', password, 'line'), btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'));
+const account = () => mode === 'cloud' && h('div', { className: 'acts' }, user.app_metadata?.providers?.includes('email') !== false && btn('비밀번호 바꾸기', password, 'line'), btn('로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }, 'line'));
 // 초기화: 담은 것만 비우고 카테고리는 남깁니다. 되돌릴 수 없어 한 번 더 확인합니다.
 function reset() {
   const all = [...items.values()], marks = all.filter(i => i.folder != null), some = marks.length > 0 && marks.length < all.length;
@@ -382,6 +386,42 @@ const showcase = () => $('show').replaceChildren(...SAMPLE.slice(0, 1).concat([S
   shot.style.setProperty('--c', c.color);
   return h('article', {}, shot, h('div', { className: 'txt' }, h('h3', {}, title), h('span', { className: 'tag' }, c.name)));
 }));
+let gate = false; // SNS로 처음 들어와 초대 코드만 남은 상태
+function askCode() {
+  gate = true; say(''); $('loginT').textContent = '초대 코드를 입력해 주세요';
+  document.querySelector('#loginForm .sub').textContent = '처음 한 번만 확인해요. 초대한 사람이 보낸 링크 끝의 코드를 넣어주세요.';
+  for (const id of ['email', 'pw']) { $(id).required = false; $(id).closest('.f').hidden = true; }
+  $('social').hidden = true; $('codeBox').hidden = false; $('code').required = true; $('loginBtn').textContent = '시작하기'; $('swap').textContent = '다른 계정으로 로그인하기'; showLogin();
+}
+const showLogin = () => { if (!$('show').childElementCount) showcase(); $('notice').hidden = true; $('login').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; };
+// 로그인한 뒤에는 모두 여기를 지납니다. 초대가 확인된 사람만 화면을 엽니다.
+const kept = { get code() { try { return localStorage.jupInvite || ''; } catch { return ''; } }, set code(v) { try { v ? localStorage.jupInvite = v : localStorage.removeItem('jupInvite'); } catch {} } };
+async function enter() {
+  let ok = false; try { ok = localStorage.jupMember === user.id; } catch {}
+  if (!ok) { ok = await member(kept.code); if (ok) try { localStorage.jupMember = user.id; } catch {} }
+  if (!ok) { if (kept.code) $('code').value = kept.code; askCode(); if (kept.code) say(JOIN.code, 'danger'); kept.code = ''; return; }
+  kept.code = ''; await start();
+}
+const social = async p => {
+  // 카카오톡 안의 브라우저에서는 구글이 로그인을 막아서 기본 브라우저로 엽니다
+  if (p === 'google' && /KAKAOTALK/i.test(UA)) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(site() + ($('code').value ? '#invite-' + $('code').value.trim() : '')); return; }
+  if (p === 'google' && /Instagram|FBAN|FBAV|Barcelona|NAVER\(inapp| Line\//i.test(UA)) return say('지금 앱 안에서는 구글 로그인을 쓸 수 없어요. 앱 메뉴에서 ‘다른 브라우저로 열기’를 누른 뒤 다시 시도해 주세요.', 'danger');
+  kept.code = $('code').value.trim(); say('로그인 화면을 여는 중입니다.');
+  try {
+    const url = await socialUrl(p); if (!isExt) { location.href = url; return; }
+    // 확장앱은 새 탭에서 로그인하고, 끝나면 그 탭의 주소에서 결과를 받아 닫습니다
+    say('새로 열린 탭에서 로그인해 주세요.'); const here = await chrome.tabs.getCurrent(), t = await chrome.tabs.create({ url });
+    const back = await new Promise(done => {
+      const seen = (id, c) => { if (id === t.id && c.url?.startsWith(site())) end(new URL(c.url)); }, gone = id => { if (id === t.id) end(null); };
+      const end = v => { chrome.tabs.onUpdated.removeListener(seen); chrome.tabs.onRemoved.removeListener(gone); done(v); };
+      chrome.tabs.onUpdated.addListener(seen); chrome.tabs.onRemoved.addListener(gone);
+    });
+    const code = back?.searchParams.get('code'); if (back) { await chrome.tabs.update(here.id, { active: true }); chrome.tabs.remove(t.id).catch(() => {}); }
+    if (!code) return say('로그인을 마치지 않았어요. 다시 눌러주세요.');
+    user = await finish(code); await enter();
+  } catch (e) { console.error(e); say('로그인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', 'danger'); }
+};
+document.querySelectorAll('#social [data-p]').forEach(b => b.onclick = () => social(b.dataset.p));
 function swap(on, code = '') {
   joining = on; say('');
   $('loginT').textContent = on ? '줍줍 시작하기' : '로그인하고 줍줍 열기';
@@ -389,18 +429,32 @@ function swap(on, code = '') {
   $('codeBox').hidden = !on; $('code').required = on; if (code) $('code').value = code;
   $('pw').autocomplete = on ? 'new-password' : 'current-password'; $('pw').placeholder = on ? '8자 이상' : ''; on ? $('pw').minLength = 8 : $('pw').removeAttribute('minlength');
 }
-$('swap').onclick = () => swap(!joining);
+$('swap').onclick = async () => { if (!gate) return swap(!joining); await sb.auth.signOut({ scope: 'local' }); location.reload(); };
 const JOIN = { code: '초대 코드를 확인해 주세요. 맞는데도 안 되면 초대한 사람에게 새 링크를 받아주세요.', exists: '이미 가입한 이메일입니다. 로그인해 주세요.', password: '비밀번호는 8자 이상, 너무 길지 않게 정해 주세요.', email: '이메일 주소를 확인해 주세요.' };
 $('loginForm').onsubmit = async e => {
-  e.preventDefault(); $('loginBtn').disabled = true; say(joining ? '계정을 만드는 중입니다.' : '로그인하는 중입니다.');
-  try { joining ? await join($('email').value.trim(), $('pw').value, $('code').value.trim()) : await signIn($('email').value.trim(), $('pw').value); user = true; $('pw').value = ''; await start(); }
+  e.preventDefault(); $('loginBtn').disabled = true;
+  if (gate) {
+    say('확인하는 중입니다.');
+    try { if (await member($('code').value.trim())) { gate = false; await enter(); } else say(JOIN.code, 'danger'); } catch (e) { console.error(e); say('확인하지 못했습니다. 인터넷 연결을 확인해 주세요.', 'danger'); }
+    $('loginBtn').disabled = false; return;
+  }
+  say(joining ? '계정을 만드는 중입니다.' : '로그인하는 중입니다.');
+  try { user = joining ? await join($('email').value.trim(), $('pw').value, $('code').value.trim()) : await signIn($('email').value.trim(), $('pw').value); $('pw').value = ''; await enter(); }
   catch (e) { console.error(e); say(joining && !e.status ? JOIN[e.why] || '가입하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' : e.code === 'invalid_credentials' || e.status === 400 ? '이메일이나 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 인터넷 연결을 확인해 주세요.', 'danger'); }
   $('loginBtn').disabled = false;
 };
 
 const invite = /^#invite-([\w-]+)$/.exec(location.hash)?.[1];
 if (invite) history.replaceState(null, '', location.pathname);
-let user = await boot();
+const back = sp, failed = back.get('error') || /[#&]error=([^&]+)/.exec(location.hash)?.[1], fromExt = !isExt && back.get('from') === 'ext';
+if (back.has('code') || failed) history.replaceState(null, '', location.pathname);
+let user = await boot(), lost = false;
+if (mode === 'cloud' && !fromExt && back.has('code') && !user) try { user = await finish(back.get('code')); } catch (e) { console.error(e); lost = true; }
 if (mode === 'setup') notice(setupError ? 'config.json에 비밀 키(secret 또는 service_role)가 들어 있습니다. 바로 폐기하고 공개용 키로 바꿔주세요.' : '아직 준비 중입니다. 저장소를 연결하면 여기서 로그인할 수 있어요.');
-else if (mode === 'cloud' && !user) { if (invite) swap(true, invite); showcase(); $('login').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; }
+else if (fromExt) notice('확장앱으로 돌아가면 이어서 진행됩니다. 이 탭은 닫아도 됩니다.');
+else if (mode === 'cloud' && !user) {
+  if (invite || (failed || lost) && kept.code) swap(true, invite || kept.code); showLogin();
+  if (failed || lost) say(failed === 'access_denied' ? '로그인을 취소했어요.' : '로그인하지 못했습니다. 다시 시도해 주세요.', failed === 'access_denied' ? '' : 'danger');
+  const on = await socials(); document.querySelectorAll('#social [data-p]').forEach(b => b.hidden = !on.includes(b.dataset.p)); $('social').hidden = !on.length || gate || !!user;
+} else if (mode === 'cloud') await enter().catch(e => { console.error(e); notice('줍줍에 연결하지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'); });
 else await start();
