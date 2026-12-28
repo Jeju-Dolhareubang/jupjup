@@ -4,7 +4,12 @@ const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) 
 export const toData = async u => { if (u.startsWith('data:')) return u; const r = await fetch(u); if (!r.ok) throw Error('thumb'); const b = await r.blob(); return new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }); };
 const toBlob = d => { const [head, body] = d.split(','), s = atob(body); return new Blob([Uint8Array.from(s, c => c.charCodeAt(0))], { type: /data:([^;]+)/.exec(head)[1] }); };
 
-export const connect = c => globalThis.supabase.createClient(c.url, c.key, { auth: { detectSessionInUrl: false, flowType: 'pkce' } });
+export const connect = c => globalThis.supabase.createClient(c.url, c.key, { auth: { detectSessionInUrl: false, flowType: 'pkce' }, global: { fetch: async (u, o) => {
+  const r = await fetch(u, o);
+  // 회사망의 차단 화면이 로그인 응답 대신 오면 '연결 안 됨'으로 다뤄서 로그인이 풀리지 않게 합니다
+  if (String(u).includes('/auth/v1/') && r.status !== 204 && !/json/.test(r.headers.get('content-type') || '')) throw new TypeError('blocked');
+  return r;
+} } });
 
 export function cloudStore(sb, uid) {
   const box = sb.storage.from('thumbs'), paths = new Map(), KEY = 'signed:' + uid;

@@ -1,4 +1,5 @@
 import { connect, cloudStore } from './cloud.js';
+import { syncStore } from './sync.js';
 // 저장소, 자동 분류, 썸네일 수집. 갤러리(app.js)와 팝업(popup.js)이 함께 씁니다.
 export const isExt = !!(globalThis.chrome?.storage?.local && globalThis.chrome?.bookmarks);
 
@@ -7,7 +8,7 @@ export const isExt = !!(globalThis.chrome?.storage?.local && globalThis.chrome?.
 const P = 'drawer:';
 const mem = {};
 export const local = isExt ? {
-  all: () => chrome.storage.local.get(null),
+  all: async () => Object.fromEntries(Object.entries(await chrome.storage.local.get(null)).filter(([k]) => k === 'cfg' || /^[it]:/.test(k))),
   set: o => chrome.storage.local.set(o),
   remove: k => chrome.storage.local.remove(k),
   onChange: f => chrome.storage.onChanged.addListener((c, area) => area === 'local' && f(c)),
@@ -22,14 +23,35 @@ export const local = isExt ? {
 };
 export let store = local, mode = isExt ? 'local' : 'demo', sb = null, setupError = '';
 let conf = null;
-export async function boot() {
+// 확장앱의 연결 상태. on: 연결됨, off: 서버에 닿지 않음
+export let link = 'on';
+let onLink = () => {}; export const watchLink = f => { onLink = f; };
+export async function reach() {
+  const ok = await fetch(conf.url + '/auth/v1/settings', { headers: { apikey: conf.key }, cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(async r => r.ok && !!(await r.json()).external).catch(() => false);
+  if (isExt) ok ? chrome.storage.local.remove('down') : chrome.storage.local.set({ down: Date.now() });
+  return ok;
+}
+export async function boot(quick) {
   // 웹사이트와 확장앱이 같은 config.json을 씁니다. 공개용 키만 넣습니다.
   const c = await fetch('config.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!c) return null;
   if (!c.url || !c.key) { if (!isExt) mode = 'setup'; return null; }
   let role = ''; try { role = JSON.parse(atob(c.key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch {}
   if (c.key.startsWith('sb_secret_') || role === 'service_role') { mode = 'setup'; setupError = 'secret-key'; return null; }
-  conf = c; mode = 'cloud'; sb = connect(c);
+  conf = c;
+  if (isExt) {
+    // 서버에 닿지 않으면(회사망 등) 막아서지 않고 이 컴퓨터에 저장하며 씁니다
+    const { me, here, down } = await chrome.storage.local.get(['me', 'here', 'down']), up = !(quick && Date.now() - down < 6e5) && await reach();
+    if (!up) {
+      link = 'off'; if (me) { mode = 'cloud'; store = syncStore(null, me.id, same, reach); return me; }
+      if (!here) await chrome.storage.local.set({ here: Date.now() }); return null;
+    }
+    sb = connect(c); const { session } = (await sb.auth.getSession()).data; if (session) { mode = 'cloud'; return enter(session); }
+    let want = false; try { want = !!sessionStorage.jupLogin; } catch {}
+    if (here && !want) return null; // 로그인 없이 쓰기를 고른 컴퓨터
+    mode = 'cloud'; return null;
+  }
+  mode = 'cloud'; sb = connect(c);
   return enter((await sb.auth.getSession()).data.session);
 }
 export async function join(email, password, code) {
@@ -39,13 +61,12 @@ export async function join(email, password, code) {
 }
 function enter(session) {
   if (!session) return null;
-  store = cloudStore(sb, session.user.id);
+  mode = 'cloud'; store = cloudStore(sb, session.user.id);
+  if (isExt) store = syncStore(store, session.user.id, same, reach, (s, n) => { if (s === 'off') link = s; onLink(s, n); });
   return session.user;
 }
 /* 확장앱 새 버전 확인. 사이트의 version.json과 지금 실행 중인 버전, 폴더에 있는 버전을 비교합니다. */
 // 확장앱은 실행 중인 버전, 웹사이트는 올라가 있는 버전
-// 이 컴퓨터에만 저장하는 회사용 확장앱
-export const office = isExt && /회사용/.test(chrome.runtime.getManifest().name);
 export const version = async () => isExt ? chrome.runtime.getManifest().version : (await fetch('version.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => null))?.version;
 const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 export async function update() {

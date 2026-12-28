@@ -18,6 +18,7 @@
 <header class="gnb">
   <h1 class="logo"><img src="icons/192.png" alt="">줍줍</h1>
   <span id="ver" class="ver" hidden></span>
+  <button id="state" type="button" class="ver state" hidden></button>
   <button id="importBtn" class="line" aria-label="즐겨찾기 가져오기"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#bookmark"/></svg><span class="wide">즐겨찾기 가져오기</span></button>
   <button id="moreBtn" class="line" aria-label="관리"><svg class="i" aria-hidden="true"><use href="icons/phosphor.svg#gear"/></svg><span class="wide">관리</span></button>
   <button id="me" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acct" hidden></button>
@@ -40,6 +41,7 @@
     <p id="loginMsg" role="alert"></p>
     <button id="loginBtn" class="xl">로그인</button>
     <button type="button" id="swap" class="ghost lg">초대받으셨나요? 가입하기</button>
+    <button type="button" id="later" class="ghost lg" hidden>로그인 없이 이 컴퓨터에서 쓰기</button>
     <a class="policy" href="privacy.html">개인정보처리방침</a>
   </form>
   <div class="show" id="show" aria-hidden="true"></div>

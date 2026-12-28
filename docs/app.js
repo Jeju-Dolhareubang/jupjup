@@ -1,4 +1,4 @@
-import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, version, office, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, frameUrl, capture } from './lib.js';
+import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, version, link, watchLink, reach, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, frameUrl, capture } from './lib.js';
 import { toData } from './cloud.js';
 import { navTools } from './nav.js';
 import { accountMenu } from './account.js';
@@ -35,7 +35,7 @@ function read(all) {
 const fail = e => { console.error(e); toast(mode === 'cloud' ? '저장하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.' : '저장하지 못했습니다. 저장 공간을 확인해 주세요.'); };
 // 저장이 끝나기 전에 새로고침한 내용으로 덮지 않도록 셉니다
 let pending = 0;
-const put = o => { pending++; return store.set(o).catch(fail).finally(() => pending--); };
+const put = o => { pending++; return store.set(o).then(() => link === 'off' && showState()).catch(fail).finally(() => pending--); };
 const saveCfg = () => put({ cfg });
 const save = (...list) => { for (const i of list) items.set(i.id, i); draw(); return put(Object.fromEntries(list.map(i => ['i:' + i.id, i]))); };
 const setThumb = (id, data) => { thumbs.set(id, data); return put({ ['t:' + id]: data }); };
@@ -298,9 +298,9 @@ function password() {
   } }, field('새 비밀번호 (8자 이상)', pw), h('div', { className: 'acts foot' }, btn('취소', close, 'line'), h('button', {}, '바꾸기'))));
 }
 const account = () => accountMenu({ $, h, icon, user, actions: [
-  user.app_metadata?.providers?.includes('email') !== false && ['key', '비밀번호 바꾸기', password],
+  link === 'on' && user.app_metadata?.providers?.includes('email') !== false && ['key', '비밀번호 바꾸기', password],
   ['shield', '개인정보처리방침', site() + 'privacy.html'],
-  ['out', '로그아웃', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); }],
+  link === 'on' && ['out', '로그아웃', async () => { await store.forget?.(); await sb.auth.signOut({ scope: 'local' }); location.reload(); }],
 ] });
 // 초기화: 담은 것만 비우고 카테고리는 남깁니다. 되돌릴 수 없어 한 번 더 확인합니다.
 function reset() {
@@ -326,7 +326,7 @@ function reset() {
   open('줍줍 초기화', form);
 }
 // 백업을 지금 목록에 합칩니다. 이미 있는 링크와 카테고리 설정은 그대로 두고 없는 것만 더합니다.
-async function merge(data) {
+async function merge(data, own) {
   const from = Array.isArray(data.cfg?.cats) ? data.cfg : {}, cats = (from.cats || []).filter(c => c?.id && typeof c.name === 'string'), to = {};
   const have = new Set([...items.values()].map(i => same(i.url))), list = [];
   for (const [k, v] of Object.entries(data)) {
@@ -335,12 +335,13 @@ async function merge(data) {
     list.push([{ ...newItem(url), ...v, url, title: String(v.title || host(url)), memo: String(v.memo || ''), id: crypto.randomUUID() }, /^data:image\//.test(t) ? t : null]);
   }
   const total = Object.keys(data).filter(k => k.startsWith('i:')).length, kept = total - list.length;
-  if (!list.length) return toast(total ? `${total}개 모두 이미 있어서 더할 것이 없습니다.` : '백업 파일이 비어 있습니다.');
+  if (!list.length) return own || toast(total ? `${total}개 모두 이미 있어서 더할 것이 없습니다.` : '백업 파일이 비어 있습니다.');
   pending++;
-  let n = 0;
+  let n = 0, ok = false;
   try {
     if (!items.size && cats.length) cfg = { ...defaults(), ...from, folders: cfg.folders, auto: cfg.auto }; // 비어 있을 때는 카테고리 순서와 이름까지 가져오기
     else for (const c of cats) { const old = cfg.cats.find(x => x.id === c.id) || cfg.cats.find(x => x.name === c.name); if (old) to[c.id] = old.id; else if (list.some(([i]) => i.cat === c.id) || c.own) cfg.cats = [...cfg.cats.filter(x => x.id !== NONE), c, ...cfg.cats.filter(x => x.id === NONE)]; }
+    if (own) { cfg.folders = [...new Set([...cfg.folders, ...(from.folders || [])])]; cfg.auto = from.auto ?? cfg.auto; } // 같은 컴퓨터의 즐겨찾기 폴더 설정은 이어서 씁니다
     cfg.rules = { ...from.rules, ...cfg.rules }; const back = new Set(list.map(([i]) => same(i.url))); cfg.removed = cfg.removed.filter(k => !back.has(k));
     await store.set({ cfg });
     for (; n < list.length; n += 20) {
@@ -348,10 +349,10 @@ async function merge(data) {
       const o = {}; for (const [i, t] of list.slice(n, n + 20)) { o['i:' + i.id] = { ...i, cat: to[i.cat] || i.cat }; if (t) o['t:' + i.id] = t; }
       await store.set(o);
     }
-    toast(`${list.length}개를 불러왔습니다.` + (kept ? ` 이미 있던 ${kept}개는 그대로 뒀어요.` : ''));
-  } catch (e) { console.error(e); toast('불러오다가 멈췄습니다. 같은 파일을 다시 고르면 남은 것부터 이어집니다.'); }
+    ok = true; toast(own ? `이 컴퓨터에 담아둔 ${list.length}개를 합쳤습니다. 이제 휴대폰에서도 보여요.` : `${list.length}개를 불러왔습니다.` + (kept ? ` 이미 있던 ${kept}개는 그대로 뒀어요.` : ''));
+  } catch (e) { console.error(e); toast(own ? '합치다가 멈췄습니다. 다음에 열 때 이어서 합칠게요.' : '불러오다가 멈췄습니다. 같은 파일을 다시 고르면 남은 것부터 이어집니다.'); }
   pending--;
-  try { read(await store.all()); } catch (e) { console.error(e); } cards.clear(); draw();
+  try { read(await store.all()); } catch (e) { console.error(e); } cards.clear(); draw(); return ok;
 }
 function manage() {
   const row = c => { const color = h('input', { type: 'color', value: c.color, 'aria-label': '색' }), name = h('input', { value: c.name, 'aria-label': '카테고리 이름' }), r = h('div', { className: 'row' }, color, name, c.id === NONE ? null : btn('삭제', () => r.remove(), 'line')); r.get = () => ({ ...c, name: name.value.trim() || c.name, color: color.value }); return r; };
@@ -414,7 +415,7 @@ async function start() {
   try { read(await store.all()); } catch (e) { console.error(e); return notice(/refs|settings|schema cache/.test(e.message || '') ? '데이터베이스 준비가 아직 안 됐습니다. 설치 안내의 schema.sql을 Supabase에서 실행해 주세요.' : '레퍼런스를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요. 오래 쓰지 않았다면 Supabase에서 프로젝트가 일시정지됐는지도 확인해 주세요.'); }
   $('notice').hidden = true; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = false; $('app').hidden = false;
   if (mode === 'demo') { $('demo').hidden = false; if (!items.size && !cfg.removed.length) await add(SAMPLE.map(([url, title]) => ({ url, title })), { quiet: true }); for (const i of items.values()) { const s = SAMPLE.find(s => same(s[0]) === same(i.url)); if (s?.[2] && !i.memo) i.memo = s[2]; } }
-  paint();
+  paint(); showState();
   // 팝업에서 담은 항목을 열려 있는 갤러리에 바로 반영
   if (mode === 'local') store.onChange(ch => { for (const k in ch) { const id = k.slice(2), v = ch[k].newValue; if (k.startsWith('i:') && v && !items.has(id)) items.set(id, v); else if (k.startsWith('t:') && v && !thumbs.has(id)) thumbs.set(id, v); } draw(); });
   if (mode === 'cloud') {
@@ -426,7 +427,7 @@ async function start() {
       if (all && !busy && !pending && !dlg.open) { read(all); draw(); }
     };
     document.addEventListener('visibilitychange', again); addEventListener('focus', again);
-    if (isExt) offerUpload();
+    if (isExt && link === 'on') { chrome.storage.local.set({ me: { id: user.id, email: user.email, user_metadata: user.user_metadata, app_metadata: user.app_metadata } }); await joinHere(); }
   }
   if (shared.length) await add(shared.map(url => ({ url })), { revive: true });
   const queued = new Set(queue), left = [...items.values()].filter(i => i.state === 'wait' && !queued.has(i.id) && !loading.has(i.id)).map(i => i.id);
@@ -434,6 +435,37 @@ async function start() {
   await sync();
   if (isExt) chrome.bookmarks.onCreated.addListener(() => setTimeout(sync, 500));
 }
+// 로그인 없이 이 컴퓨터에 담아둔 것을 로그인하면 자동으로 합칩니다. 원본은 지우지 않습니다.
+async function joinHere() {
+  const { here } = await chrome.storage.local.get('here'); if (!here) return offerUpload();
+  const data = await local.all(), gone = new Set(cfg.removed);
+  for (const k in data) if (k.startsWith('i:') && data[k].added < here && gone.has(same(data[k].url))) delete data[k]; // 전에 온라인에서 뺀 것은 되살리지 않습니다
+  if (await merge(data, true)) await chrome.storage.local.remove('here'); else showState();
+}
+/* 확장앱 연결 상태 표시. 연결된 평소에는 보이지 않습니다. */
+async function showState() {
+  const b = $('state'), wait = link === 'off' && user ? await store.waiting() : 0; b.hidden = !isExt || mode === 'cloud' && (link === 'on' || !user); if (b.hidden) return;
+  b.className = 'ver state' + (link === 'off' ? ' off' : ''); b.replaceChildren(h('span', {}, link === 'on' ? '로그인해서 연동하기' : user ? '연결되면 자동 연동' + (wait ? ` · ${wait}개` : '') : '이 컴퓨터에 저장 중'));
+  b.setAttribute('aria-label', b.textContent);
+}
+function stateDlg() {
+  const on = link === 'on', login = async () => { try { sessionStorage.jupLogin = '1'; } catch {} location.reload(); };
+  open(on ? '집, 휴대폰과 연동하기' : '이 컴퓨터에 저장하고 있어요',
+    h('p', {}, on ? '지금은 이 컴퓨터에만 저장돼요. 로그인하면 여기 담은 것과 온라인 목록이 자동으로 합쳐지고, 집과 휴대폰에서도 같은 목록이 보여요.'
+      : user ? '지금은 줍줍 서버에 연결할 수 없어요. 담고, 고치고, 지운 내용은 이 컴퓨터에 모아뒀다가 연결되면 자동으로 합칠게요.'
+      : '지금은 줍줍 서버에 연결할 수 없어요. 로그인 없이 그대로 쓰면 되고, 연결되는 인터넷에서 로그인하면 자동으로 합쳐져요.'),
+    !on && h('p', {}, '이 인터넷에서 계속 연결이 안 되면 관리에서 백업 파일을 저장해 다른 컴퓨터에서 불러올 수 있어요. 확장앱을 삭제하면 아직 합치지 못한 것은 사라져요.'),
+    h('div', { className: 'acts foot' }, btn('닫기', close, 'line'), on ? btn('로그인하기', login) : btn('다시 연결해 보기', async e => { e.target.disabled = true; if (await reach()) return location.reload(); e.target.disabled = false; toast('아직 연결할 수 없어요. 담은 건 이 컴퓨터에 잘 저장되고 있어요.'); })));
+}
+$('state').onclick = stateDlg;
+watchLink((s, n) => { if (s === 'synced') setTimeout(() => toast(`이 컴퓨터에서 바뀐 ${n}개를 합쳤습니다.`), 300); else { toast('연결이 끊겨 이 컴퓨터에 저장할게요. 연결되면 자동으로 합쳐요.'); account(); } showState(); });
+// 끊겼다가 다시 연결되면 새로 열어서 합칩니다. 쓰는 중에는 기다립니다.
+let tried = 0;
+async function reconnect() {
+  if (!isExt || link === 'on' || document.hidden || Date.now() - tried < 15000) return; tried = Date.now();
+  if (await reach() && !busy && !pending && !shooting && !dlg.open && !$('link').value && !document.activeElement?.closest?.('#cats input')) location.reload();
+}
+if (isExt) { addEventListener('focus', reconnect); addEventListener('online', reconnect); setInterval(reconnect, 60000); }
 // 온라인 연결 전에 이 PC에 담아둔 것을 옮깁니다. 원본은 지우지 않습니다.
 async function offerUpload() {
   const old = await local.all(), have = new Set([...items.values()].map(i => same(i.url)));
@@ -470,14 +502,15 @@ function askCode() {
   for (const id of ['email', 'pw']) { $(id).required = false; $(id).closest('.f').hidden = true; }
   $('social').hidden = true; $('codeBox').hidden = false; $('code').required = true; $('loginBtn').textContent = '시작하기'; $('swap').textContent = '다른 계정으로 로그인하기'; showLogin();
 }
-const showLogin = () => { if (!$('show').childElementCount) showcase(); $('notice').hidden = true; $('login').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; };
+$('later').onclick = async () => { try { sessionStorage.removeItem('jupLogin'); } catch {} await chrome.storage.local.set({ here: Date.now() }); location.reload(); };
+const showLogin = () => { $('later').hidden = !isExt || gate; if (!$('show').childElementCount) showcase(); $('notice').hidden = true; $('login').hidden = false; $('add').inert = $('importBtn').disabled = $('moreBtn').disabled = true; };
 // 로그인한 뒤에는 모두 여기를 지납니다. 초대가 확인된 사람만 화면을 엽니다.
 const kept = { get code() { try { return localStorage.jupInvite || ''; } catch { return ''; } }, set code(v) { try { v ? localStorage.jupInvite = v : localStorage.removeItem('jupInvite'); } catch {} } };
 async function enter() {
-  let ok = false; try { ok = localStorage.jupMember === user.id; } catch {}
+  let ok = false; try { ok = link === 'off' || localStorage.jupMember === user.id; } catch {}
   if (!ok) { ok = await member(kept.code); if (ok) try { localStorage.jupMember = user.id; } catch {} }
   if (!ok) { if (kept.code) $('code').value = kept.code; askCode(); if (kept.code) say(JOIN.code, 'danger'); kept.code = ''; return; }
-  kept.code = ''; await start();
+  kept.code = ''; try { sessionStorage.removeItem('jupLogin'); } catch {} await start();
 }
 const social = async p => {
   // 카카오톡 안의 브라우저에서는 구글이 로그인을 막아서 기본 브라우저로 엽니다
@@ -526,7 +559,7 @@ if (invite) history.replaceState(null, '', location.pathname);
 const back = sp, failed = back.get('error') || /[#&]error=([^&]+)/.exec(location.hash)?.[1], fromExt = !isExt && back.get('from') === 'ext';
 if (back.has('code') || failed) history.replaceState(null, '', location.pathname);
 let user = await boot(), lost = false;
-version().then(v => { if (!v) return; $('ver').textContent = (office ? '회사용 ' : '') + 'v ' + v; if (office) $('ver').title = '이 컴퓨터에만 저장돼요. 다른 곳으로 옮길 때는 관리에서 백업 파일을 저장하세요.'; $('ver').setAttribute('aria-label', '버전 ' + v); $('ver').hidden = false; });
+version().then(v => { if (!v) return; $('ver').textContent = 'v ' + v; $('ver').setAttribute('aria-label', '버전 ' + v); $('ver').hidden = false; });
 async function showUpdate() {
   const u = await update(), box = $('update'); let skip = ''; try { skip = localStorage.jupSkip; } catch {}
   box.hidden = !u || !u.ready && skip === u.version; if (box.hidden) return;
