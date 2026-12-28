@@ -1,4 +1,4 @@
-import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, version, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, frameUrl, capture } from './lib.js';
+import { isExt, store, local, mode, boot, signIn, join, socials, socialUrl, finish, member, site, update, version, office, sb, setupError, defaults, NONE, host, kindOf, classify, learn, cleanUrl, same, findUrls, newItem, shrink, readPage, frameUrl, capture } from './lib.js';
 import { toData } from './cloud.js';
 import { navTools } from './nav.js';
 import { accountMenu } from './account.js';
@@ -325,15 +325,41 @@ function reset() {
     h('div', { className: 'acts foot' }, btn('취소', manage, 'line'), h('button', { className: 'red' }, some ? '지우기' : `${all.length}개 모두 지우기`)));
   open('줍줍 초기화', form);
 }
+// 백업을 지금 목록에 합칩니다. 이미 있는 링크와 카테고리 설정은 그대로 두고 없는 것만 더합니다.
+async function merge(data) {
+  const from = Array.isArray(data.cfg?.cats) ? data.cfg : {}, cats = (from.cats || []).filter(c => c?.id && typeof c.name === 'string'), to = {};
+  const have = new Set([...items.values()].map(i => same(i.url))), list = [];
+  for (const [k, v] of Object.entries(data)) {
+    const url = k.startsWith('i:') && cleanUrl(v?.url || ''); if (!url || have.has(same(url))) continue;
+    have.add(same(url)); const t = data['t:' + k.slice(2)];
+    list.push([{ ...newItem(url), ...v, url, title: String(v.title || host(url)), memo: String(v.memo || ''), id: crypto.randomUUID() }, /^data:image\//.test(t) ? t : null]);
+  }
+  const total = Object.keys(data).filter(k => k.startsWith('i:')).length, kept = total - list.length;
+  if (!list.length) return toast(total ? `${total}개 모두 이미 있어서 더할 것이 없습니다.` : '백업 파일이 비어 있습니다.');
+  pending++;
+  let n = 0;
+  try {
+    if (!items.size && cats.length) cfg = { ...defaults(), ...from, folders: cfg.folders, auto: cfg.auto }; // 비어 있을 때는 카테고리 순서와 이름까지 가져오기
+    else for (const c of cats) { const old = cfg.cats.find(x => x.id === c.id) || cfg.cats.find(x => x.name === c.name); if (old) to[c.id] = old.id; else if (list.some(([i]) => i.cat === c.id) || c.own) cfg.cats = [...cfg.cats.filter(x => x.id !== NONE), c, ...cfg.cats.filter(x => x.id === NONE)]; }
+    cfg.rules = { ...from.rules, ...cfg.rules }; const back = new Set(list.map(([i]) => same(i.url))); cfg.removed = cfg.removed.filter(k => !back.has(k));
+    await store.set({ cfg });
+    for (; n < list.length; n += 20) {
+      toast(`백업을 불러오는 중 ${n} / ${list.length}`);
+      const o = {}; for (const [i, t] of list.slice(n, n + 20)) { o['i:' + i.id] = { ...i, cat: to[i.cat] || i.cat }; if (t) o['t:' + i.id] = t; }
+      await store.set(o);
+    }
+    toast(`${list.length}개를 불러왔습니다.` + (kept ? ` 이미 있던 ${kept}개는 그대로 뒀어요.` : ''));
+  } catch (e) { console.error(e); toast('불러오다가 멈췄습니다. 같은 파일을 다시 고르면 남은 것부터 이어집니다.'); }
+  pending--;
+  try { read(await store.all()); } catch (e) { console.error(e); } cards.clear(); draw();
+}
 function manage() {
   const row = c => { const color = h('input', { type: 'color', value: c.color, 'aria-label': '색' }), name = h('input', { value: c.name, 'aria-label': '카테고리 이름' }), r = h('div', { className: 'row' }, color, name, c.id === NONE ? null : btn('삭제', () => r.remove(), 'line')); r.get = () => ({ ...c, name: name.value.trim() || c.name, color: color.value }); return r; };
   const list = h('div', { className: 'list' }, ...cfg.cats.map(row));
   const file = h('input', { type: 'file', accept: '.json', hidden: true, async onchange() {
     try {
       const d = JSON.parse(await file.files[0].text()); if (d.app !== 'reference-drawer') throw 0;
-      const ok = {};
-      for (const [k, v] of Object.entries(d.data)) if (k === 'cfg' && Array.isArray(v.cats)) ok[k] = v; else if (k.startsWith('i:') && cleanUrl(v.url || '')) ok[k] = v; else if (k.startsWith('t:') && String(v).startsWith('data:image/')) ok[k] = v;
-      await store.set(ok); read(await store.all()); cards.clear(); close(); draw(); toast('백업을 불러왔습니다.');
+      close(); await merge(d.data);
     } catch { toast('줍줍 백업 파일이 아닙니다.'); }
   } });
   open('관리', h('p', {}, '카테고리를 지우면 안에 있던 레퍼런스는 미분류로 옮겨집니다.'), list,
@@ -500,7 +526,7 @@ if (invite) history.replaceState(null, '', location.pathname);
 const back = sp, failed = back.get('error') || /[#&]error=([^&]+)/.exec(location.hash)?.[1], fromExt = !isExt && back.get('from') === 'ext';
 if (back.has('code') || failed) history.replaceState(null, '', location.pathname);
 let user = await boot(), lost = false;
-version().then(v => { if (!v) return; $('ver').textContent = 'v ' + v; $('ver').setAttribute('aria-label', '버전 ' + v); $('ver').hidden = false; });
+version().then(v => { if (!v) return; $('ver').textContent = (office ? '회사용 ' : '') + 'v ' + v; if (office) $('ver').title = '이 컴퓨터에만 저장돼요. 다른 곳으로 옮길 때는 관리에서 백업 파일을 저장하세요.'; $('ver').setAttribute('aria-label', '버전 ' + v); $('ver').hidden = false; });
 async function showUpdate() {
   const u = await update(), box = $('update'); let skip = ''; try { skip = localStorage.jupSkip; } catch {}
   box.hidden = !u || !u.ready && skip === u.version; if (box.hidden) return;
